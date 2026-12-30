@@ -6,7 +6,7 @@ so it survives Kaggle/Colab session limits.
 Example (matched pair, ~60M unique params, GPT-2 vocab):
   python train_gpu.py --preset 60m --kind dense --n_layers 8           --out runs/d8
   python train_gpu.py --preset 60m --kind coil  --n_pre 2 --n_core 4 --n_post 2 \
-                      --R 2 --Rmin 1 --Rmax 3 --inject 2 --cr 1.0       --out runs/c242
+                      --R 2 --Rmin 1 --Rmax 3 --inject 1 --cr 1.0       --out runs/c242
 See README for presets and the 1B configuration.
 """
 import argparse, json, math, os, random, time
@@ -35,7 +35,7 @@ p.add_argument("--R", type=int, default=2)
 p.add_argument("--Rmin", type=int, default=1)
 p.add_argument("--Rmax", type=int, default=3)
 p.add_argument("--elastic", type=int, default=1)
-p.add_argument("--inject", type=int, default=2)
+p.add_argument("--inject", type=int, default=1)
 p.add_argument("--damp", type=int, default=1)
 p.add_argument("--modulate", type=int, default=1)
 p.add_argument("--kv_share", type=int, default=0)

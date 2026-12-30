@@ -38,10 +38,12 @@ Prelude(고유 층) → Core(공유 블록, R회 반복) → Coda(고유 층) �
 | Coil − 감쇠 | 0.65M | 4 고정 | 2.174 | 2.264 |
 | Coil + 수축 정규화 | 0.65M | 2~6 무작위 | 2.214 | 2.237 |
 | Coil | 0.65M | 2~6 무작위 | 2.216 | 2.239 |
+| Coil v2 (학습 게이트, 0 초기화) + 수축 정규화 | 0.65M | 2~6 무작위 | 2.269 | 2.269 |
+| Coil − 재주입 + 수축 정규화 | 0.65M | 2~6 무작위 | 2.273 | 2.273 |
 
 - 같은 파라미터에서 기본 루프가 dense를 이겼다(단일 시드). 하지만 학습한 R을 벗어나면 무너진다.
 - Coil은 R이 바뀌어도 버티지만 최고 품질을 0.03~0.08 잃는다. 어블레이션 결과 원인은 입력 재주입이다. 빼면 2.129로 전체 최고가 되지만 R=8에서 2.93으로 무너진다. 재주입은 깊이 견고성과 최고 품질을 맞바꾼다. 감쇠는 빼면 오히려 0.008 나빠졌다.
-- 다음 후보 Coil v2: 학습되는 루프별 재주입 게이트(`--inject 2`, 0으로 초기화) + 탄력 학습 + 수축 정규화. 재주입이 필요한 만큼만 켜지는지 확인한다.
+- Coil v2(학습되는 재주입 게이트 `--inject 2`, 0 초기화)는 실패했다. 게이트가 0 근처(평균 |값| ≤ 0.025)에 머물렀고, 수축 정규화와 겹치면서 루프가 아무 일도 하지 않게 됐다(R=1~12 bpc가 모두 2.269). 재주입 없이 수축 정규화를 걸어도 같은 붕괴가 났다(2.273). 탄력 학습에서는 재주입이 루프 붕괴를 막는 필수 장치이고, 수축 정규화는 재주입과 함께 써야 한다. 그래서 GPU 기본값은 검증된 `--inject 1 --cr 1.0`이다.
 - 수축 정규화는 학습 깊이 안에서 q를 0.85 안팎에서 약 0.5로 낮췄고, 품질은 그대로였다.
 
 **실제 디코드** (`decode.py`, Coil + 수축 정규화, CPU 1스레드, 유휴 상태 측정): ε=0.3에서 평균 루프 6.0 → 3.0, 토큰당 2.28ms → 1.30ms(1.75배), bpc 2.144 → 2.143. 종료 없는 경로는 전체 순전파와 최대 3.3e-5 안에서 일치한다. `results/r2_wikitext/decode_wt_coil.json`은 다른 학습과 CPU를 나눠 쓰는 동안 잰 것이라 시간 값은 신뢰하지 않는다.
@@ -58,7 +60,7 @@ D="--data data/wt_train.txt --val_data data/wt_val.txt --out runs_wt --steps 300
 python train.py --name wt_dense3 --kind dense --n_layers 3 $D
 python train.py --name wt_loop   --kind loop --elastic 0 --R 4 $D
 python train.py --name wt_coil_cr --kind coil --cr 1.0 $D
-python train.py --name wt_v2 --kind coil --inject 2 --cr 1.0 $D   # 다음 후보
+python train.py --name wt_v2 --kind coil --inject 1 --cr 1.0 $D   # 다음 후보
 python analyze.py runs_wt
 
 python decode.py --run runs_wt/wt_coil_cr --val data/wt_val.txt --eps 0,0.1,0.2,0.3
@@ -84,7 +86,7 @@ python bench_cpu.py --threads 4 --dims 256,384,512,768 --out results/bench/my_la
 ```bash
 python prepare_fineweb.py --tokens 1e9 --out data/fwe
 python train_gpu.py --preset 60m --kind dense --n_layers 8  --tokens 1e9 --out runs/dense8
-python train_gpu.py --preset 60m --kind coil --n_pre 2 --n_core 4 --n_post 2 --R 2 --Rmin 1 --Rmax 3 --inject 2 --cr 1.0 --tokens 1e9 --out runs/coil242
+python train_gpu.py --preset 60m --kind coil --n_pre 2 --n_core 4 --n_post 2 --R 2 --Rmin 1 --Rmax 3 --inject 1 --cr 1.0 --tokens 1e9 --out runs/coil242
 python train_gpu.py --preset 60m --kind dense --n_layers 12 --tokens 1e9 --out runs/dense12
 ```
 
@@ -92,7 +94,7 @@ python train_gpu.py --preset 60m --kind dense --n_layers 12 --tokens 1e9 --out r
 
 ```bash
 python train_gpu.py --preset 1b --kind dense --n_layers 18 --tokens 2.5e9 --out runs/dense18
-python train_gpu.py --preset 1b --kind coil --n_pre 2 --n_core 5 --n_post 2 --R 3 --Rmin 2 --Rmax 4 --inject 2 --cr 1.0 --tokens 2.5e9 --out runs/coil1b
+python train_gpu.py --preset 1b --kind coil --n_pre 2 --n_core 5 --n_post 2 --R 3 --Rmin 2 --Rmax 4 --inject 1 --cr 1.0 --tokens 2.5e9 --out runs/coil1b
 ```
 
 예상 시간 (추정치: 학습 FLOP ÷ 실효 처리량. 실측 아님):

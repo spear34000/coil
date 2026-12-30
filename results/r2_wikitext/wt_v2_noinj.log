@@ -1,0 +1,14 @@
+wt_v2_noinj step 0 loss 5.6798 gn 6.34 t 1s
+wt_v2_noinj step 250 loss 2.4241 gn 0.62 t 198s
+wt_v2_noinj step 500 loss 2.1162 gn 1.80 t 501s
+wt_v2_noinj step 750 loss 2.0089 gn 2.34 t 762s
+wt_v2_noinj step 1000 loss 1.8542 gn 4.44 t 976s
+wt_v2_noinj step 1250 loss 1.8149 gn 4.18 t 1116s
+wt_v2_noinj step 1500 loss 1.7426 gn 2.89 t 1267s
+wt_v2_noinj step 1750 loss 1.6973 gn 3.87 t 1405s
+wt_v2_noinj step 2000 loss 1.6804 gn 2.33 t 1545s
+wt_v2_noinj step 2250 loss 1.6048 gn 3.31 t 1677s
+wt_v2_noinj step 2500 loss 1.6218 gn 2.64 t 1796s
+wt_v2_noinj step 2750 loss 1.5936 gn 2.11 t 1906s
+wt_v2_noinj step 2999 loss 1.6132 gn 1.88 t 2016s
+RESULT wt_v2_noinj params 647344 bpc 2.2731 time 2016
