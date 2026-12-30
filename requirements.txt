@@ -1,3 +1,5 @@
 torch>=2.2
 numpy
 pyarrow  # only for prepare_data.py wiki
+tiktoken  # GPU pipeline
+datasets  # GPU pipeline

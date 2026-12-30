@@ -51,7 +51,7 @@ Prelude(고유 층) → Core(공유 블록, R회 반복) → Coda(고유 층) �
 ## 재현
 
 ```bash
-pip install -r requirements.txt --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+pip install -r requirements.txt  # GPU 파이프라인은 tiktoken, datasets도 필요 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
 python prepare_data.py wiki
 
 D="--data data/wt_train.txt --val_data data/wt_val.txt --out runs_wt --steps 3000"
@@ -69,10 +69,46 @@ python bench_cpu.py --threads 4 --dims 256,384,512,768 --out results/bench/my_la
 
 모델 하나 학습은 2코어 VM 기준 약 12~25분 걸린다.
 
+## GPU 학습 (무료 경로)
+
+`prepare_fineweb.py`는 FineWeb-Edu를 GPT-2 토크나이저로 잘라 uint16 파일로 저장하고, `train_gpu.py`는 CUDA / Intel XPU / CPU를 자동으로 골라 bf16 또는 fp16으로 학습한다. `--out/ckpt.pt`에서 자동으로 이어서 학습하므로 Kaggle·Colab 세션이 끊겨도 된다. Kaggle용 노트북은 `notebooks/kaggle_coil.ipynb`(GPU T4 x2, 두 모델을 GPU 하나씩 동시에 학습).
+
+비교 설계 (`--preset 60m`, d=512, 문맥 1024, GPT-2 어휘):
+
+| 모델 | 구성 | 전체 / 비임베딩 파라미터 | 비교 기준 |
+| --- | --- | --- | --- |
+| dense8 | 8층 | 51.5M / 25.2M | 같은 파라미터 |
+| Coil | Prelude 2 + Core 4×R(1~3, 평균 2) + Coda 2 | 51.6M / 25.3M | — |
+| dense12 | 12층 | 64.0M / 37.8M | 같은 연산량 |
+
+```bash
+python prepare_fineweb.py --tokens 1e9 --out data/fwe
+python train_gpu.py --preset 60m --kind dense --n_layers 8  --tokens 1e9 --out runs/dense8
+python train_gpu.py --preset 60m --kind coil --n_pre 2 --n_core 4 --n_post 2 --R 2 --Rmin 1 --Rmax 3 --inject 2 --cr 1.0 --tokens 1e9 --out runs/coil242
+python train_gpu.py --preset 60m --kind dense --n_layers 12 --tokens 1e9 --out runs/dense12
+```
+
+1B 설정 (`--preset 1b`, d=2048): dense18은 1,011M, Coil(Prelude 2 + Core 5×R(2~4, 평균 3) + Coda 2)은 고유 파라미터 559M에 유효 깊이 19층이다. 연산량은 dense18과 비슷하고 파라미터는 55%다.
+
+```bash
+python train_gpu.py --preset 1b --kind dense --n_layers 18 --tokens 2.5e9 --out runs/dense18
+python train_gpu.py --preset 1b --kind coil --n_pre 2 --n_core 5 --n_post 2 --R 3 --Rmin 2 --Rmax 4 --inject 2 --cr 1.0 --tokens 2.5e9 --out runs/coil1b
+```
+
+예상 시간 (추정치: 학습 FLOP ÷ 실효 처리량. 실측 아님):
+
+| 플랫폼 | 비용 | 60m 한 쌍 × 1B 토큰 | 1B 한 쌍 × 2.5B 토큰 |
+| --- | --- | --- | --- |
+| Kaggle 2× T4 (실효 약 16 TFLOPS/장 가정) | 무료, 주 30시간 | 모델당 약 5~7시간, 동시 실행 | 모델당 약 200시간, 불가 |
+| 노트북 Arc 140V XPU (실효 약 8 TFLOPS 가정) | 무료 | 모델당 약 11~13시간 | 불가 |
+| HF Jobs H200 (실효 약 400 TFLOPS 가정) | $5/시간 | 모델당 약 15분 | 모델당 약 10시간, 합계 약 $105 |
+
 ## 파일
 
 - `coil/model.py` — dense / 기본 루프 / Coil을 한 클래스로
 - `train.py` — 학습 + 평가(깊이 스윕, 조기 종료), `--out`에 json과 체크포인트 저장
+- `prepare_fineweb.py`, `train_gpu.py` — GPU 사전학습 파이프라인 (FineWeb-Edu, 재개 가능)
+- `notebooks/kaggle_coil.ipynb` — Kaggle 무료 GPU용 노트북
 - `decode.py` — KV 캐시 토큰 단위 디코더, 조기 종료한 토큰의 남은 루프 KV는 마지막 루프 KV로 채움
 - `bench_cpu.py` — 랜덤 가중치 배치 1 디코드 마이크로벤치마크
 - `analyze.py` — 결과 폴더의 표 출력
