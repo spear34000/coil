@@ -12,7 +12,7 @@ on:
         required: true
         default: status
         type: choice
-        options: [push, status, output]
+        options: [push, status, logs, output]
       accelerator:
         description: "Kaggle accelerator for push (NvidiaTeslaT4 = GPU T4 x2)"
         required: false
@@ -46,6 +46,11 @@ jobs:
       - name: status
         if: inputs.action == 'status'
         run: kaggle kernels status "$KERNEL"
+      - name: logs
+        if: inputs.action == 'logs'
+        run: |
+          kaggle kernels status "$KERNEL"
+          kaggle kernels logs "$KERNEL" 2>&1 | tail -c 20000
       - name: output
         if: inputs.action == 'output'
         run: |
