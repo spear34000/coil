@@ -105,12 +105,30 @@ python train_gpu.py --preset 1b --kind coil --n_pre 2 --n_core 5 --n_post 2 --R 
 | 노트북 Arc 140V XPU (실효 약 8 TFLOPS 가정) | 무료 | 모델당 약 11~13시간 | 불가 |
 | HF Jobs H200 (실효 약 400 TFLOPS 가정) | $5/시간 | 모델당 약 15분 | 모델당 약 10시간, 합계 약 $105 |
 
+## 사전학습 모델을 Coil로 변환 (학습 없이)
+
+`convert/coilify.py`는 Llama·Qwen 계열 모델의 중간 층을 공유 슬롯으로 묶고(평균), 각 층과 평균의 차이를 SVD 저랭크 보정(루프별 LoRA)으로 남긴다. `convert/eval_coilify.py`는 변환 전후 perplexity를 잰다.
+
+Qwen3-0.6B-Base, 28층 중 앞 2층과 뒤 2층은 그대로 두고 가운데 24층을 2개씩 공유. WikiText-103 검증 16×512 토큰:
+
+| 변환 | 고유 파라미터 (원본 대비) | perplexity |
+| --- | --- | --- |
+| 원본 | 100% | 15.59 |
+| 완전 복원 검증 (랭크 1024) | 161% | 15.59 |
+| 평균만, 랭크 0 (블록 / 순환) | 68% | 425,571 / 840,505 |
+| 랭크 64 (블록) | 74% | 398,529 |
+| 랭크 256 (블록 / 순환) | 92% | 4,054,188 / 12,521,016 |
+| 잔차 에너지 90% 보존 (평균 랭크 578, 블록) | 123% | 3,005 |
+
+학습 없는 변환은 실패한다. 사전학습된 층끼리는 가중치가 닮지 않아서, 원본보다 파라미터를 더 써도 품질이 무너진다. 변환하려면 추가 학습이 반드시 필요하다(Relaxed Recursive Transformers는 Gemma 2B 변환에 150억~600억 토큰을 썼다).
+
 ## 파일
 
 - `coil/model.py` — dense / 기본 루프 / Coil을 한 클래스로
 - `train.py` — 학습 + 평가(깊이 스윕, 조기 종료), `--out`에 json과 체크포인트 저장
 - `prepare_fineweb.py`, `train_gpu.py` — GPU 사전학습 파이프라인 (FineWeb-Edu, 재개 가능)
 - `notebooks/kaggle_coil.ipynb` — Kaggle 무료 GPU용 노트북
+- `convert/coilify.py`, `convert/eval_coilify.py` — 사전학습 모델의 Coil 변환과 품질 측정
 - `decode.py` — KV 캐시 토큰 단위 디코더, 조기 종료한 토큰의 남은 루프 KV는 마지막 루프 KV로 채움
 - `bench_cpu.py` — 랜덤 가중치 배치 1 디코드 마이크로벤치마크
 - `analyze.py` — 결과 폴더의 표 출력
