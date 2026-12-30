@@ -63,3 +63,5 @@ def write(path, docs_iter, limit_tokens=None, limit_docs=None):
 it = iter(ds)
 write(os.path.join(a.out, "val.bin"), it, limit_docs=a.val_docs)   # first docs -> val
 write(os.path.join(a.out, "train.bin"), it, limit_tokens=a.tokens)  # the rest -> train
+
+os._exit(0)  # skip datasets streaming teardown, which prints a harmless ArrowInvalid traceback
