@@ -73,7 +73,19 @@ python bench_cpu.py --threads 4 --dims 256,384,512,768 --out results/bench/my_la
 
 ## GPU 학습 (무료 경로)
 
-`prepare_fineweb.py`는 FineWeb-Edu를 GPT-2 토크나이저로 잘라 uint16 파일로 저장하고, `train_gpu.py`는 CUDA / Intel XPU / CPU를 자동으로 골라 bf16 또는 fp16으로 학습한다. `--out/ckpt.pt`에서 자동으로 이어서 학습하므로 Kaggle·Colab 세션이 끊겨도 된다. Kaggle용 노트북은 `notebooks/kaggle_coil.ipynb`다. GPU T4 x2에서 GPU마다 두 모델을 차례로 학습해 모두 4개를 학습한다: dense8(같은 파라미터), dense12(같은 연산량), Coil 고정 깊이·재주입 없음, Coil 탄력 깊이·재주입·수축 정규화. 모델당 5억 토큰이고, `--max_hours 5`로 12시간 세션 안에 끝나게 했다.
+`prepare_fineweb.py`는 FineWeb-Edu를 GPT-2 토크나이저로 잘라 uint16 파일로 저장하고, `train_gpu.py`는 CUDA / Intel XPU / CPU를 자동으로 골라 bf16 또는 fp16으로 학습한다. `--out/ckpt.pt`에서 자동으로 이어서 학습하므로 Kaggle·Colab 세션이 끊겨도 된다. Kaggle용 노트북은 `notebooks/kaggle_coil.ipynb`다. GPU T4 x2에서 GPU마다 두 모델을 차례로 학습해 모두 4개를 학습한다: dense8(같은 파라미터), dense12(같은 연산량), Coil 고정 깊이·재주입 없음, Coil 탄력 깊이·재주입·수축 정규화. 모델당 5억 토큰이고, `--max_hours 5`로 12시간 세션 안에 끝나게 했다. GPU가 한 장이면 네 모델을 차례로 학습하고 상한을 2.6시간으로 줄인다.
+
+내 PC에서 명령어로 올리기 (Kaggle API 토큰은 본인 PC의 `~/.kaggle/kaggle.json` 또는 환경 변수에만 둔다):
+
+```bash
+pip install kaggle
+sed -i 's/KAGGLE_USERNAME/내_kaggle_아이디/' notebooks/kernel-metadata.json
+kaggle kernels push -p notebooks          # 업로드하고 바로 실행
+kaggle kernels status 내_kaggle_아이디/coil-vs-dense
+kaggle kernels output 내_kaggle_아이디/coil-vs-dense -p kaggle_out   # 끝난 뒤 결과 받기
+```
+
+CLI로 올리면 가속기가 T4 x2가 아닐 수 있다. 웹의 노트북 Settings에서 확인한다.
 
 비교 설계 (`--preset 60m`, d=512, 문맥 1024, GPT-2 어휘):
 
