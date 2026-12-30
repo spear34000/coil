@@ -80,12 +80,14 @@ python bench_cpu.py --threads 4 --dims 256,384,512,768 --out results/bench/my_la
 ```bash
 pip install kaggle
 sed -i 's/KAGGLE_USERNAME/내_kaggle_아이디/' notebooks/kernel-metadata.json
-kaggle kernels push -p notebooks          # 업로드하고 바로 실행
+kaggle kernels push -p notebooks --accelerator NvidiaTeslaT4   # 업로드하고 바로 실행
 kaggle kernels status 내_kaggle_아이디/coil-vs-dense
 kaggle kernels output 내_kaggle_아이디/coil-vs-dense -p kaggle_out   # 끝난 뒤 결과 받기
 ```
 
-CLI로 올리면 가속기가 T4 x2가 아닐 수 있다. 웹의 노트북 Settings에서 확인한다.
+가속기는 `--accelerator NvidiaTeslaT4`(GPU T4 x2)로 지정할 수 있다.
+
+GitHub Actions로 올리기 (`.github/workflows/kaggle.yml`): 저장소 Settings → Secrets and variables → Actions에 secret `KAGGLE_API_TOKEN`과 variable `KAGGLE_USERNAME`을 넣고, Actions → kaggle → Run workflow에서 `push`, `status`, `output` 중 하나를 고른다. `output`은 결과를 artifact로 올린다. 토큰은 GitHub secret에만 있고 로그에는 가려진다.
 
 비교 설계 (`--preset 60m`, d=512, 문맥 1024, GPT-2 어휘):
 

@@ -1,0 +1,61 @@
+# Run the Kaggle experiment from GitHub, without the token leaving GitHub's secret store.
+# Setup (once): Settings -> Secrets and variables -> Actions
+#   secret   KAGGLE_API_TOKEN = a Kaggle API token (KGAT_...)
+#   variable KAGGLE_USERNAME  = your Kaggle username
+# Use: Actions -> kaggle -> Run workflow (or: gh workflow run kaggle.yml -f action=push)
+name: kaggle
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "push = upload notebook and start it; status; output = download results as an artifact"
+        required: true
+        default: status
+        type: choice
+        options: [push, status, output]
+      accelerator:
+        description: "Kaggle accelerator for push (NvidiaTeslaT4 = GPU T4 x2)"
+        required: false
+        default: NvidiaTeslaT4
+permissions:
+  contents: read
+jobs:
+  kaggle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME: ${{ vars.KAGGLE_USERNAME }}
+      KERNEL: ${{ vars.KAGGLE_USERNAME }}/coil-vs-dense
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q "kaggle>=2.2"
+      - name: check setup
+        run: |
+          test -n "$KAGGLE_API_TOKEN" || { echo "secret KAGGLE_API_TOKEN is not set"; exit 1; }
+          test -n "$KAGGLE_USERNAME" || { echo "variable KAGGLE_USERNAME is not set"; exit 1; }
+      - name: push
+        if: inputs.action == 'push'
+        run: |
+          sed -i "s#KAGGLE_USERNAME/#${KAGGLE_USERNAME}/#" notebooks/kernel-metadata.json
+          kaggle kernels push -p notebooks --accelerator "${{ inputs.accelerator }}"
+          kaggle kernels status "$KERNEL"
+      - name: status
+        if: inputs.action == 'status'
+        run: kaggle kernels status "$KERNEL"
+      - name: output
+        if: inputs.action == 'output'
+        run: |
+          kaggle kernels status "$KERNEL"
+          mkdir -p kaggle_out
+          kaggle kernels output "$KERNEL" -p kaggle_out
+          find kaggle_out -name '*.pt' -delete
+          ls -laR kaggle_out | head -50
+      - uses: actions/upload-artifact@v4
+        if: inputs.action == 'output'
+        with:
+          name: kaggle-output
+          path: kaggle_out
