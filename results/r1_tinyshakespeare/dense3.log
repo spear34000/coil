@@ -1,0 +1,10 @@
+dense3 step 0 loss 4.2232 gn 2.96 t 0s
+dense3 step 250 loss 2.3079 gn 0.63 t 52s
+dense3 step 500 loss 1.9138 gn 1.02 t 106s
+dense3 step 750 loss 1.6917 gn 0.96 t 156s
+dense3 step 1000 loss 1.5630 gn 1.23 t 206s
+dense3 step 1250 loss 1.5083 gn 1.01 t 257s
+dense3 step 1500 loss 1.4571 gn 1.21 t 308s
+dense3 step 1750 loss 1.3998 gn 0.89 t 359s
+dense3 step 1999 loss 1.4118 gn 0.94 t 410s
+RESULT dense3 params 615424 bpc 2.3252 time 410

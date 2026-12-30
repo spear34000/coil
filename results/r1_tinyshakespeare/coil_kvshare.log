@@ -1,0 +1,10 @@
+coil_kvshare step 0 loss 4.2158 gn 2.05 t 1s
+coil_kvshare step 250 loss 2.3576 gn 1.69 t 139s
+coil_kvshare step 500 loss 1.9873 gn 1.67 t 261s
+coil_kvshare step 750 loss 1.7806 gn 3.07 t 384s
+coil_kvshare step 1000 loss 1.6084 gn 1.52 t 498s
+coil_kvshare step 1250 loss 1.5625 gn 3.37 t 617s
+coil_kvshare step 1500 loss 1.5029 gn 1.79 t 730s
+coil_kvshare step 1750 loss 1.4382 gn 1.55 t 841s
+coil_kvshare step 1999 loss 1.4412 gn 1.50 t 956s
+RESULT coil_kvshare params 622896 bpc 2.3641 time 956

@@ -1,0 +1,10 @@
+loop_elastic step 0 loss 4.2268 gn 4.34 t 1s
+loop_elastic step 250 loss 2.3424 gn 0.70 t 111s
+loop_elastic step 500 loss 1.9850 gn 0.76 t 214s
+loop_elastic step 750 loss 1.7968 gn 1.02 t 316s
+loop_elastic step 1000 loss 1.6000 gn 0.94 t 422s
+loop_elastic step 1250 loss 1.5382 gn 0.77 t 551s
+loop_elastic step 1500 loss 1.4901 gn 0.85 t 669s
+loop_elastic step 1750 loss 1.4244 gn 0.84 t 789s
+loop_elastic step 1999 loss 1.4404 gn 0.93 t 896s
+RESULT loop_elastic params 615424 bpc 2.3584 time 896

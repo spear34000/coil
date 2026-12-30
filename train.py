@@ -1,0 +1,125 @@
+import argparse, json, math, random, time, os
+import numpy as np
+import torch
+import torch.nn.functional as F
+from coil.model import LM
+
+p = argparse.ArgumentParser()
+p.add_argument("--name", required=True)
+p.add_argument("--kind", default="coil")
+p.add_argument("--n_layers", type=int, default=6)
+p.add_argument("--R", type=int, default=4)
+p.add_argument("--Rmin", type=int, default=2)
+p.add_argument("--Rmax", type=int, default=6)
+p.add_argument("--elastic", type=int, default=1)
+p.add_argument("--kv_share", type=int, default=0)
+p.add_argument("--damp", type=int, default=1)
+p.add_argument("--modulate", type=int, default=1)
+p.add_argument("--inject", type=int, default=1)
+p.add_argument("--d", type=int, default=128)
+p.add_argument("--steps", type=int, default=3000)
+p.add_argument("--bs", type=int, default=32)
+p.add_argument("--ctx", type=int, default=128)
+p.add_argument("--lr", type=float, default=2e-3)
+p.add_argument("--seed", type=int, default=0)
+p.add_argument("--threads", type=int, default=1)
+p.add_argument("--data", default="data/tiny.txt")
+p.add_argument("--out", default="runs")
+p.add_argument("--val_data", default="")
+p.add_argument("--cr", type=float, default=0.0)
+p.add_argument("--cr_rho", type=float, default=0.5)
+a = p.parse_args()
+
+torch.set_num_threads(a.threads)
+torch.manual_seed(a.seed); random.seed(a.seed); np.random.seed(a.seed)
+if a.val_data:  # byte-level, separate files
+    chars = list(range(256))
+    tr = np.frombuffer(open(a.data, "rb").read(), dtype=np.uint8).astype(np.int64)
+    va = np.frombuffer(open(a.val_data, "rb").read(), dtype=np.uint8).astype(np.int64)
+else:
+    text = open(a.data).read()
+    chars = sorted(set(text)); stoi = {c: i for i, c in enumerate(chars)}
+    data = np.array([stoi[c] for c in text], dtype=np.int64)
+    n = int(0.9 * len(data)); tr, va = data[:n], data[n:]
+
+
+def batch(src, bs, rng):
+    ix = rng.integers(0, len(src) - a.ctx - 1, bs)
+    x = torch.from_numpy(np.stack([src[i:i + a.ctx] for i in ix]))
+    y = torch.from_numpy(np.stack([src[i + 1:i + a.ctx + 1] for i in ix]))
+    return x, y
+
+
+model = LM(len(chars), d=a.d, ctx=a.ctx, kind=a.kind, n_layers=a.n_layers, R=a.R,
+           Rmin=a.Rmin, Rmax=a.Rmax, kv_share=bool(a.kv_share), damp=bool(a.damp),
+           modulate=bool(a.modulate), inject=bool(a.inject), cr=a.cr, cr_rho=a.cr_rho)
+opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.1, betas=(0.9, 0.95))
+rng = np.random.default_rng(a.seed)
+warm = 100
+log = {"args": vars(a), "params": model.n_params(), "train": []}
+t0 = time.time()
+for step in range(a.steps):
+    lr = a.lr * min(1, (step + 1) / warm) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / a.steps)))
+    for g in opt.param_groups: g["lr"] = lr
+    x, y = batch(tr, a.bs, rng)
+    R = random.randint(a.Rmin, a.Rmax) if (a.kind != "dense" and a.elastic) else None
+    logits = model(x, R=R)
+    loss = F.cross_entropy(logits.view(-1, logits.size(-1)), y.view(-1))
+    if a.cr > 0:
+        loss = loss + a.cr * model.aux
+    opt.zero_grad(set_to_none=True); loss.backward()
+    gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0).item()
+    opt.step()
+    if step % 250 == 0 or step == a.steps - 1:
+        log["train"].append((step, loss.item(), gn, time.time() - t0))
+        print(f"{a.name} step {step} loss {loss.item():.4f} gn {gn:.2f} t {time.time()-t0:.0f}s", flush=True)
+train_time = time.time() - t0
+
+# ---------- eval ----------
+model.eval()
+erng = np.random.default_rng(1234)
+EV = [batch(va, 64, erng) for _ in range(8)]  # fixed val set 8*64*128 = 65k chars
+
+
+@torch.no_grad()
+def evaluate(R=None, eps=None):
+    tot, lu, dl = 0.0, [], None
+    for x, y in EV:
+        if eps is None and a.kind != "dense":
+            logits, st = model(x, R=R, return_stats=True); dl = st["deltas"]
+        elif eps is not None:
+            logits, st = model(x, R=R, exit_eps=eps); lu.append(st["loops_used"]); dl = st["deltas"]
+        else:
+            logits = model(x)
+        tot += F.cross_entropy(logits.view(-1, logits.size(-1)), y.view(-1)).item()
+    bpc = tot / len(EV) / math.log(2)
+    return bpc, (float(np.mean(lu)) if lu else None), dl
+
+
+res = {}
+if a.kind == "dense":
+    res["bpc"] = evaluate()[0]
+else:
+    res["bpc"] = evaluate(R=a.R)[0]
+    res["depth_sweep"] = {}
+    for R in [1, 2, 3, 4, 5, 6, 8, 12]:
+        b, _, dl = evaluate(R=R)
+        res["depth_sweep"][R] = {"bpc": b, "deltas": dl}
+    res["exit"] = {}
+    for eps in [0.1, 0.2, 0.3, 0.4, 0.5, 0.7]:
+        b, lu, _ = evaluate(R=a.Rmax, eps=eps)
+        res["exit"][eps] = {"bpc": b, "avg_loops": lu}
+    if a.kind == "coil" and a.damp:
+        res["alpha_mean_per_loop"] = torch.sigmoid(model.a).mean(-1).tolist()
+
+# CPU latency: full-seq forward, batch 1 (prefill-like), 1 thread
+torch.set_num_threads(1)
+x1 = EV[0][0][:1]
+with torch.no_grad():
+    for _ in range(3): model(x1)
+    t = time.time(); [model(x1) for _ in range(20)]; lat = (time.time() - t) / 20
+log.update(res=res, train_time=train_time, fwd_ms_b1=lat * 1000)
+os.makedirs(a.out, exist_ok=True)
+json.dump(log, open(f"{a.out}/{a.name}.json", "w"), indent=1)
+torch.save(model.state_dict(), f"{a.out}/{a.name}.pt")
+print("RESULT", a.name, "params", model.n_params(), "bpc", round(res["bpc"], 4), "time", round(train_time), flush=True)

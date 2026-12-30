@@ -1,0 +1,14 @@
+wt_coil_cr step 0 loss 5.6130 gn 3.44 t 1s
+wt_coil_cr step 250 loss 2.4054 gn 0.46 t 129s
+wt_coil_cr step 500 loss 2.0997 gn 3.15 t 263s
+wt_coil_cr step 750 loss 2.0220 gn 3.37 t 401s
+wt_coil_cr step 1000 loss 1.8271 gn 3.00 t 532s
+wt_coil_cr step 1250 loss 1.7851 gn 3.14 t 652s
+wt_coil_cr step 1500 loss 1.7136 gn 2.25 t 766s
+wt_coil_cr step 1750 loss 1.6733 gn 2.55 t 880s
+wt_coil_cr step 2000 loss 1.6472 gn 2.60 t 998s
+wt_coil_cr step 2250 loss 1.5765 gn 1.84 t 1112s
+wt_coil_cr step 2500 loss 1.5915 gn 2.49 t 1235s
+wt_coil_cr step 2750 loss 1.5721 gn 2.28 t 1367s
+wt_coil_cr step 2999 loss 1.5869 gn 2.08 t 1486s
+RESULT wt_coil_cr params 647344 bpc 2.2144 time 1486

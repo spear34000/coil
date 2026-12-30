@@ -1,0 +1,10 @@
+coil_s1 step 0 loss 4.2354 gn 2.12 t 0s
+coil_s1 step 250 loss 2.3340 gn 0.62 t 116s
+coil_s1 step 500 loss 1.9239 gn 1.13 t 226s
+coil_s1 step 750 loss 1.6737 gn 1.28 t 339s
+coil_s1 step 1000 loss 1.6113 gn 1.14 t 445s
+coil_s1 step 1250 loss 1.5266 gn 1.26 t 554s
+coil_s1 step 1500 loss 1.5045 gn 1.27 t 659s
+coil_s1 step 1750 loss 1.4163 gn 1.18 t 763s
+coil_s1 step 1999 loss 1.4475 gn 1.13 t 866s
+RESULT coil_s1 params 622896 bpc 2.3393 time 866

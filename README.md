@@ -1,0 +1,79 @@
+# Coil
+
+CPU 추론을 목표로 한 루프(looped) 트랜스포머 연구 프로토타입.
+
+```
+Prelude(고유 층) → Core(공유 블록, R회 반복) → Coda(고유 층) → LM head
+```
+
+공유 Core는 CPU 마지막 레벨 캐시(L3)에 들어가는 크기로 잡는다. 배치 1 디코드는 메모리 대역폭에 묶이므로, 루프마다 다시 읽는 가중치가 캐시에 있으면 같은 연산량으로 더 빨리 돈다.
+
+> 상태: 0.6M 파라미터 규모의 소규모 실험 근거만 있다. 큰 모델의 품질이나 노트북에서의 속도는 아직 검증되지 않았다.
+
+## 구성 요소
+
+| 요소 | 내용 | 옵션 |
+| --- | --- | --- |
+| 입력 재주입 | 매 루프 Core 입력에 Prelude 출력을 더함 | `--inject` |
+| 감쇠 업데이트 | `h ← h + α_k (core(h + x_inj) − h)`, α_k는 루프·채널별 sigmoid | `--damp` |
+| SBLM | MLP 상향 투영에 `U·diag(s_k)·V`. U, V는 공유, 루프마다 s_k만 다름 | `--modulate` |
+| 탄력 깊이 학습 | 학습 스텝마다 R을 Rmin~Rmax에서 무작위 | `--elastic --Rmin --Rmax` |
+| 수축 정규화 | `max(0, δ_{k+1} − ρ·sg(δ_k))` 페널티로 루프 간 변화량 비 q ≤ ρ 유도 | `--cr --cr_rho` |
+| 수렴 조기 종료 | 토큰별 `δ_k < ε`이면 루프 중단, 라우터 학습 없음 | `decode.py --eps` |
+| 첫 루프 KV 공유 | 2회차 이후 루프가 1회차 K, V 재사용 | `--kv_share` |
+
+## 지금까지의 결과
+
+**CPU 캐시 효과** (`bench_cpu.py`, Xeon VM 2스레드, L3 260MB, fp32 랜덤 가중치): 유효 깊이 12층으로 연산량이 같을 때, 고유 가중치가 L3 안에 들면 디코드가 1.29~1.55배 빨랐고 L3를 넘으면 이득이 사라졌다.
+
+**품질** (WikiText-103 60MB 바이트 단위, 데이터 반복 없음, 3,000스텝, seed 0):
+
+| 모델 | 파라미터 | 학습 루프 | 검증 bpc (R=4) | R=8 |
+| --- | --- | --- | --- | --- |
+| dense 6층 | 1.23M | — | 2.087 | — |
+| 기본 루프 | 0.64M | 4 고정 | **2.135** | 3.185 |
+| dense 3층 | 0.64M | — | 2.163 | — |
+| Coil | 0.65M | 4 고정 | 2.166 | 2.252 |
+| Coil + 수축 정규화 | 0.65M | 2~6 무작위 | 2.214 | 2.237 |
+| Coil | 0.65M | 2~6 무작위 | 2.216 | 2.239 |
+
+- 같은 파라미터에서 기본 루프가 dense를 이겼다(단일 시드). 하지만 학습한 R을 벗어나면 무너진다.
+- Coil은 R이 바뀌어도 버티지만 최고 품질을 0.03~0.08 잃는다. 어느 장치 탓인지 어블레이션 중이다.
+- 수축 정규화는 학습 깊이 안에서 q를 0.85 안팎에서 약 0.5로 낮췄고, 품질은 그대로였다.
+
+**실제 디코드** (`decode.py`, Coil + 수축 정규화, CPU 1스레드, 유휴 상태 측정): ε=0.3에서 평균 루프 6.0 → 3.0, 토큰당 2.28ms → 1.30ms(1.75배), bpc 2.144 → 2.143. 종료 없는 경로는 전체 순전파와 최대 3.3e-5 안에서 일치한다. `results/r2_wikitext/decode_wt_coil.json`은 다른 학습과 CPU를 나눠 쓰는 동안 잰 것이라 시간 값은 신뢰하지 않는다.
+
+1라운드(Tiny Shakespeare)는 데이터를 약 8번 반복해 과적합 구간이었다. 결과는 `results/r1_tinyshakespeare/`에 있다.
+
+## 재현
+
+```bash
+pip install -r requirements.txt --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+python prepare_data.py wiki
+
+D="--data data/wt_train.txt --val_data data/wt_val.txt --out runs_wt --steps 3000"
+python train.py --name wt_dense3 --kind dense --n_layers 3 $D
+python train.py --name wt_loop   --kind loop --elastic 0 --R 4 $D
+python train.py --name wt_coil_cr --kind coil --cr 1.0 $D
+python analyze.py runs_wt
+
+python decode.py --run runs_wt/wt_coil_cr --val data/wt_val.txt --eps 0,0.1,0.2,0.3
+
+# 내 CPU의 캐시 절벽 (Core Ultra 7 258V는 L3 12MB라 폭을 작게)
+python bench_cpu.py --threads 4 --dims 256,384,512,768 --out results/bench/my_laptop.json
+```
+
+모델 하나 학습은 2코어 VM 기준 약 12~25분 걸린다.
+
+## 파일
+
+- `coil/model.py` — dense / 기본 루프 / Coil을 한 클래스로
+- `train.py` — 학습 + 평가(깊이 스윕, 조기 종료), `--out`에 json과 체크포인트 저장
+- `decode.py` — KV 캐시 토큰 단위 디코더, 조기 종료한 토큰의 남은 루프 KV는 마지막 루프 KV로 채움
+- `bench_cpu.py` — 랜덤 가중치 배치 1 디코드 마이크로벤치마크
+- `analyze.py` — 결과 폴더의 표 출력
+- `results/` — 측정 원자료(json, 학습 로그)
+
+## 참고 연구
+
+Mixture-of-Recursions (arXiv 2507.10524), Relaxed Recursive Transformers (2410.20672), Ouro/LoopLM (2510.25741), LoopFormer (2602.11451), Fully Looped Transformer (2605.18797), LT2 (2605.20670), Looped Latent Attention (2607.15456), Pipeline-Native Transformers (2608.23841), CED-Loop (2612.07005).

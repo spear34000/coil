@@ -1,0 +1,14 @@
+wt_coil step 0 loss 5.5433 gn 3.50 t 1s
+wt_coil step 250 loss 2.3435 gn 1.10 t 115s
+wt_coil step 500 loss 2.0772 gn 4.61 t 233s
+wt_coil step 750 loss 2.0126 gn 5.92 t 350s
+wt_coil step 1000 loss 1.8146 gn 2.86 t 476s
+wt_coil step 1250 loss 1.7780 gn 2.19 t 600s
+wt_coil step 1500 loss 1.7119 gn 2.08 t 724s
+wt_coil step 1750 loss 1.6904 gn 3.59 t 841s
+wt_coil step 2000 loss 1.6390 gn 1.82 t 960s
+wt_coil step 2250 loss 1.5762 gn 1.92 t 1099s
+wt_coil step 2500 loss 1.5772 gn 1.64 t 1223s
+wt_coil step 2750 loss 1.5709 gn 1.96 t 1349s
+wt_coil step 2999 loss 1.5850 gn 2.89 t 1488s
+RESULT wt_coil params 647344 bpc 2.2163 time 1488

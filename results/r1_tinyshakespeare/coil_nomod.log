@@ -1,0 +1,10 @@
+coil_nomod step 0 loss 4.2163 gn 2.39 t 1s
+coil_nomod step 250 loss 2.3240 gn 0.90 t 114s
+coil_nomod step 500 loss 1.9605 gn 1.20 t 221s
+coil_nomod step 750 loss 1.7595 gn 1.96 t 322s
+coil_nomod step 1000 loss 1.5746 gn 1.34 t 431s
+coil_nomod step 1250 loss 1.5253 gn 1.32 t 534s
+coil_nomod step 1500 loss 1.4730 gn 1.27 t 640s
+coil_nomod step 1750 loss 1.4046 gn 1.11 t 753s
+coil_nomod step 1999 loss 1.4154 gn 1.32 t 859s
+RESULT coil_nomod params 616192 bpc 2.3431 time 859

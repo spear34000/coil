@@ -1,0 +1,10 @@
+coil_nodamp step 0 loss 4.2218 gn 2.08 t 1s
+coil_nodamp step 250 loss 2.3244 gn 0.81 t 108s
+coil_nodamp step 500 loss 1.9653 gn 1.26 t 220s
+coil_nodamp step 750 loss 1.7538 gn 1.45 t 323s
+coil_nodamp step 1000 loss 1.5843 gn 1.70 t 446s
+coil_nodamp step 1250 loss 1.5311 gn 1.52 t 558s
+coil_nodamp step 1500 loss 1.4679 gn 1.08 t 674s
+coil_nodamp step 1750 loss 1.4244 gn 1.27 t 793s
+coil_nodamp step 1999 loss 1.4213 gn 1.17 t 933s
+RESULT coil_nodamp params 622128 bpc 2.3427 time 933

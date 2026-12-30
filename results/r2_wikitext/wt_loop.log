@@ -1,0 +1,14 @@
+wt_loop step 0 loss 5.6403 gn 6.89 t 1s
+wt_loop step 250 loss 2.3853 gn 0.64 t 139s
+wt_loop step 500 loss 2.0586 gn 1.10 t 282s
+wt_loop step 750 loss 1.9464 gn 0.94 t 394s
+wt_loop step 1000 loss 1.7457 gn 0.93 t 518s
+wt_loop step 1250 loss 1.7073 gn 1.19 t 626s
+wt_loop step 1500 loss 1.6474 gn 0.98 t 737s
+wt_loop step 1750 loss 1.6107 gn 1.25 t 839s
+wt_loop step 2000 loss 1.5657 gn 1.13 t 951s
+wt_loop step 2250 loss 1.5143 gn 0.97 t 1058s
+wt_loop step 2500 loss 1.5186 gn 1.16 t 1166s
+wt_loop step 2750 loss 1.5088 gn 1.07 t 1282s
+wt_loop step 2999 loss 1.5147 gn 1.15 t 1414s
+RESULT wt_loop params 639872 bpc 2.1353 time 1414
