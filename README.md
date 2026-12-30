@@ -73,7 +73,7 @@ python bench_cpu.py --threads 4 --dims 256,384,512,768 --out results/bench/my_la
 
 ## GPU 학습 (무료 경로)
 
-`prepare_fineweb.py`는 FineWeb-Edu를 GPT-2 토크나이저로 잘라 uint16 파일로 저장하고, `train_gpu.py`는 CUDA / Intel XPU / CPU를 자동으로 골라 bf16 또는 fp16으로 학습한다. `--out/ckpt.pt`에서 자동으로 이어서 학습하므로 Kaggle·Colab 세션이 끊겨도 된다. Kaggle용 노트북은 `notebooks/kaggle_coil.ipynb`(GPU T4 x2, 두 모델을 GPU 하나씩 동시에 학습).
+`prepare_fineweb.py`는 FineWeb-Edu를 GPT-2 토크나이저로 잘라 uint16 파일로 저장하고, `train_gpu.py`는 CUDA / Intel XPU / CPU를 자동으로 골라 bf16 또는 fp16으로 학습한다. `--out/ckpt.pt`에서 자동으로 이어서 학습하므로 Kaggle·Colab 세션이 끊겨도 된다. Kaggle용 노트북은 `notebooks/kaggle_coil.ipynb`다. GPU T4 x2에서 GPU마다 두 모델을 차례로 학습해 모두 4개를 학습한다: dense8(같은 파라미터), dense12(같은 연산량), Coil 고정 깊이·재주입 없음, Coil 탄력 깊이·재주입·수축 정규화. 모델당 5억 토큰이고, `--max_hours 5`로 12시간 세션 안에 끝나게 했다.
 
 비교 설계 (`--preset 60m`, d=512, 문맥 1024, GPT-2 어휘):
 

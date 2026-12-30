@@ -53,6 +53,7 @@ p.add_argument("--ckpt_every", type=int, default=250)
 p.add_argument("--compile", type=int, default=0)
 p.add_argument("--seed", type=int, default=0)
 p.add_argument("--device", default="auto")
+p.add_argument("--max_hours", type=float, default=0, help="stop training after this many hours (0 = no limit), then run the final eval")
 a = p.parse_args()
 cfg = PRESETS[a.preset]
 lr_peak = a.lr or cfg["lr"]
@@ -152,8 +153,12 @@ def evaluate(R=None, eps=None, nb=None):
     return tot / (nb or a.eval_batches), (float(np.mean(lu)) if lu else None)
 
 
-model.train(); t0 = time.time(); tok_seen = 0
+model.train(); t0 = time.time(); tok_seen = 0; truncated = False
 while step < steps:
+    if a.max_hours and time.time() - t0 > a.max_hours * 3600:
+        truncated = True
+        print(f"time limit reached at step {step}/{steps}", flush=True)
+        break
     for g in opt.param_groups: g["lr"] = lr_at(step)
     R = random.randint(a.Rmin, a.Rmax) if (a.kind != "dense" and a.elastic) else None
     loss_acc = 0.0
@@ -190,7 +195,7 @@ if a.kind != "dense":
     for eps in [0.05, 0.1, 0.2, 0.3]:
         vl, lu = evaluate(R=a.Rmax, eps=eps, nb=2 * a.eval_batches)
         res["exit"][eps] = {"val_loss": vl, "avg_loops": lu}
-json.dump({"params": n_params, "non_emb": non_emb, "eff_layers": eff_layers, "steps": steps,
-           "tokens": steps * accum * micro_tokens, "res": res}, open(os.path.join(a.out, "final.json"), "w"), indent=1)
+json.dump({"params": n_params, "non_emb": non_emb, "eff_layers": eff_layers, "steps": step, "planned_steps": steps,
+           "tokens": step * accum * micro_tokens, "truncated": truncated, "train_hours": (time.time() - t0) / 3600, "res": res}, open(os.path.join(a.out, "final.json"), "w"), indent=1)
 torch.save(model.state_dict(), os.path.join(a.out, "model.pt"))
 print("FINAL", json.dumps(res), flush=True)
