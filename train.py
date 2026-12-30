@@ -52,7 +52,7 @@ def batch(src, bs, rng):
 
 model = LM(len(chars), d=a.d, ctx=a.ctx, kind=a.kind, n_layers=a.n_layers, R=a.R,
            Rmin=a.Rmin, Rmax=a.Rmax, kv_share=bool(a.kv_share), damp=bool(a.damp),
-           modulate=bool(a.modulate), inject=bool(a.inject), cr=a.cr, cr_rho=a.cr_rho)
+           modulate=bool(a.modulate), inject=a.inject, cr=a.cr, cr_rho=a.cr_rho)
 opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.1, betas=(0.9, 0.95))
 rng = np.random.default_rng(a.seed)
 warm = 100

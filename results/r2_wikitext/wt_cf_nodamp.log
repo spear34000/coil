@@ -1,0 +1,14 @@
+wt_cf_nodamp step 0 loss 5.5436 gn 3.49 t 1s
+wt_cf_nodamp step 250 loss 2.3348 gn 0.63 t 123s
+wt_cf_nodamp step 500 loss 2.0568 gn 2.14 t 267s
+wt_cf_nodamp step 750 loss 1.9737 gn 2.44 t 384s
+wt_cf_nodamp step 1000 loss 1.7763 gn 3.13 t 494s
+wt_cf_nodamp step 1250 loss 1.7527 gn 2.87 t 636s
+wt_cf_nodamp step 1500 loss 1.6727 gn 1.68 t 760s
+wt_cf_nodamp step 1750 loss 1.6359 gn 2.70 t 907s
+wt_cf_nodamp step 2000 loss 1.6121 gn 2.85 t 1065s
+wt_cf_nodamp step 2250 loss 1.5555 gn 1.56 t 1195s
+wt_cf_nodamp step 2500 loss 1.5424 gn 1.37 t 1324s
+wt_cf_nodamp step 2750 loss 1.5283 gn 1.62 t 1439s
+wt_cf_nodamp step 2999 loss 1.5486 gn 2.23 t 1552s
+RESULT wt_cf_nodamp params 646576 bpc 2.174 time 1552

@@ -14,7 +14,7 @@ Prelude(고유 층) → Core(공유 블록, R회 반복) → Coda(고유 층) �
 
 | 요소 | 내용 | 옵션 |
 | --- | --- | --- |
-| 입력 재주입 | 매 루프 Core 입력에 Prelude 출력을 더함 | `--inject` |
+| 입력 재주입 | 매 루프 Core 입력에 Prelude 출력을 더함. `2`는 학습되는 게이트(0 초기화) | `--inject 0/1/2` |
 | 감쇠 업데이트 | `h ← h + α_k (core(h + x_inj) − h)`, α_k는 루프·채널별 sigmoid | `--damp` |
 | SBLM | MLP 상향 투영에 `U·diag(s_k)·V`. U, V는 공유, 루프마다 s_k만 다름 | `--modulate` |
 | 탄력 깊이 학습 | 학습 스텝마다 R을 Rmin~Rmax에서 무작위 | `--elastic --Rmin --Rmax` |
@@ -31,14 +31,17 @@ Prelude(고유 층) → Core(공유 블록, R회 반복) → Coda(고유 층) �
 | 모델 | 파라미터 | 학습 루프 | 검증 bpc (R=4) | R=8 |
 | --- | --- | --- | --- | --- |
 | dense 6층 | 1.23M | — | 2.087 | — |
-| 기본 루프 | 0.64M | 4 고정 | **2.135** | 3.185 |
+| Coil − 입력 재주입 | 0.65M | 4 고정 | **2.129** | 2.930 |
+| 기본 루프 | 0.64M | 4 고정 | 2.135 | 3.185 |
 | dense 3층 | 0.64M | — | 2.163 | — |
 | Coil | 0.65M | 4 고정 | 2.166 | 2.252 |
+| Coil − 감쇠 | 0.65M | 4 고정 | 2.174 | 2.264 |
 | Coil + 수축 정규화 | 0.65M | 2~6 무작위 | 2.214 | 2.237 |
 | Coil | 0.65M | 2~6 무작위 | 2.216 | 2.239 |
 
 - 같은 파라미터에서 기본 루프가 dense를 이겼다(단일 시드). 하지만 학습한 R을 벗어나면 무너진다.
-- Coil은 R이 바뀌어도 버티지만 최고 품질을 0.03~0.08 잃는다. 어느 장치 탓인지 어블레이션 중이다.
+- Coil은 R이 바뀌어도 버티지만 최고 품질을 0.03~0.08 잃는다. 어블레이션 결과 원인은 입력 재주입이다. 빼면 2.129로 전체 최고가 되지만 R=8에서 2.93으로 무너진다. 재주입은 깊이 견고성과 최고 품질을 맞바꾼다. 감쇠는 빼면 오히려 0.008 나빠졌다.
+- 다음 후보 Coil v2: 학습되는 루프별 재주입 게이트(`--inject 2`, 0으로 초기화) + 탄력 학습 + 수축 정규화. 재주입이 필요한 만큼만 켜지는지 확인한다.
 - 수축 정규화는 학습 깊이 안에서 q를 0.85 안팎에서 약 0.5로 낮췄고, 품질은 그대로였다.
 
 **실제 디코드** (`decode.py`, Coil + 수축 정규화, CPU 1스레드, 유휴 상태 측정): ε=0.3에서 평균 루프 6.0 → 3.0, 토큰당 2.28ms → 1.30ms(1.75배), bpc 2.144 → 2.143. 종료 없는 경로는 전체 순전파와 최대 3.3e-5 안에서 일치한다. `results/r2_wikitext/decode_wt_coil.json`은 다른 학습과 CPU를 나눠 쓰는 동안 잰 것이라 시간 값은 신뢰하지 않는다.
@@ -55,6 +58,7 @@ D="--data data/wt_train.txt --val_data data/wt_val.txt --out runs_wt --steps 300
 python train.py --name wt_dense3 --kind dense --n_layers 3 $D
 python train.py --name wt_loop   --kind loop --elastic 0 --R 4 $D
 python train.py --name wt_coil_cr --kind coil --cr 1.0 $D
+python train.py --name wt_v2 --kind coil --inject 2 --cr 1.0 $D   # 다음 후보
 python analyze.py runs_wt
 
 python decode.py --run runs_wt/wt_coil_cr --val data/wt_val.txt --eps 0,0.1,0.2,0.3

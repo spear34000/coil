@@ -91,7 +91,7 @@ class LM(nn.Module):
                  kv_share=False, damp=True, modulate=True, inject=True, cr=0.0, cr_rho=0.5):
         super().__init__()
         self.kind, self.R, self.Rmin, self.Rmax = kind, R, Rmin, Rmax
-        self.kv_share, self.damp, self.inject = kv_share, damp, inject
+        self.kv_share, self.damp, self.inject = kv_share, damp, int(inject)
         self.cr, self.cr_rho = cr, cr_rho  # contraction regularizer
         self.aux = torch.zeros(())
         self.tok = nn.Embedding(vocab, d)
@@ -103,6 +103,9 @@ class LM(nn.Module):
             self.pre = nn.ModuleList([Block(d, nh) for _ in range(n_pre)])
             self.core = nn.ModuleList([Block(d, nh, n_loops_mod=nm, rank=rank) for _ in range(n_core)])
             self.post = nn.ModuleList([Block(d, nh) for _ in range(n_post)])
+            if kind == "coil" and inject == 2:
+                # learned per-loop, per-channel injection gate, zero init (starts as no injection)
+                self.ib = nn.Parameter(torch.zeros(Rmax, d))
             if kind == "coil" and damp:
                 # alpha = sigmoid(a); init a=1.0 -> alpha~0.73
                 self.a = nn.Parameter(torch.full((Rmax, d), 1.0))
@@ -119,7 +122,12 @@ class LM(nn.Module):
             nn.init.normal_(m.weight, std=0.02)
 
     def core_step(self, h, inj, k, kvs):
-        x = h + inj if (self.kind == "coil" and self.inject) else h
+        if self.kind == "coil" and self.inject == 2:
+            x = h + self.ib[min(k, self.Rmax - 1)] * inj
+        elif self.kind == "coil" and self.inject:
+            x = h + inj
+        else:
+            x = h
         new_kvs = []
         for j, blk in enumerate(self.core):
             kv_in = kvs[j] if (kvs is not None) else None

@@ -23,7 +23,7 @@ def load(run):
         text = open(a["data"]).read(); vocab = len(sorted(set(text)))
     m = LM(vocab, d=a["d"], ctx=a["ctx"], kind=a["kind"], n_layers=a["n_layers"], R=a["R"],
            Rmin=a["Rmin"], Rmax=a["Rmax"], kv_share=bool(a["kv_share"]), damp=bool(a["damp"]),
-           modulate=bool(a["modulate"]), inject=bool(a["inject"]))
+           modulate=bool(a["modulate"]), inject=a["inject"])
     m.load_state_dict(torch.load(run + ".pt"))
     return m.eval(), a
 
@@ -64,7 +64,10 @@ def run_seq(m, ids, eps, Rmax):
                 for j, c in enumerate(core[k]):
                     c["k"].append(last_kv[j][0]); c["v"].append(last_kv[j][1])
                 continue
-            x = h + inj if m.inject else h
+            if m.inject == 2:
+                x = h + m.ib[min(k, m.Rmax - 1)] * inj
+            else:
+                x = h + inj if m.inject else h
             kvs = []
             for blk, c in zip(m.core, core[k]):
                 x, kv = block_step(blk, x, c, k); kvs.append(kv)
