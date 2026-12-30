@@ -88,7 +88,7 @@ class LM(nn.Module):
 
     def __init__(self, vocab, d=128, nh=4, ctx=128, kind="coil", n_layers=6,
                  n_pre=1, n_core=1, n_post=1, R=4, Rmin=2, Rmax=6, rank=8,
-                 kv_share=False, damp=True, modulate=True, inject=True, cr=0.0, cr_rho=0.5):
+                 kv_share=False, damp=True, modulate=True, inject=True, cr=0.0, cr_rho=0.5, inject_init=0.0):
         super().__init__()
         self.kind, self.R, self.Rmin, self.Rmax = kind, R, Rmin, Rmax
         self.kv_share, self.damp, self.inject = kv_share, damp, int(inject)
@@ -104,8 +104,8 @@ class LM(nn.Module):
             self.core = nn.ModuleList([Block(d, nh, n_loops_mod=nm, rank=rank) for _ in range(n_core)])
             self.post = nn.ModuleList([Block(d, nh) for _ in range(n_post)])
             if kind == "coil" and inject == 2:
-                # learned per-loop, per-channel injection gate, zero init (starts as no injection)
-                self.ib = nn.Parameter(torch.zeros(Rmax, d))
+                # learned per-loop, per-channel injection gate; inject_init=0 starts as no injection, 1 as full injection
+                self.ib = nn.Parameter(torch.full((Rmax, d), float(inject_init)))
             if kind == "coil" and damp:
                 # alpha = sigmoid(a); init a=1.0 -> alpha~0.73
                 self.a = nn.Parameter(torch.full((Rmax, d), 1.0))

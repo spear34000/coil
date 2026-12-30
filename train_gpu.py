@@ -41,6 +41,7 @@ p.add_argument("--modulate", type=int, default=1)
 p.add_argument("--kv_share", type=int, default=0)
 p.add_argument("--cr", type=float, default=1.0)
 p.add_argument("--cr_rho", type=float, default=0.5)
+p.add_argument("--inject_init", type=float, default=0.0)
 p.add_argument("--tokens", type=float, default=1e9, help="total training tokens")
 p.add_argument("--micro_bs", type=int, default=8, help="sequences per micro-batch")
 p.add_argument("--lr", type=float, default=None)
@@ -99,7 +100,7 @@ VOCAB = 50304  # GPT-2 50257 padded to a multiple of 64
 model = LM(VOCAB, d=cfg["d"], nh=cfg["nh"], ctx=T, kind=a.kind, n_layers=a.n_layers,
            n_pre=a.n_pre, n_core=a.n_core, n_post=a.n_post, R=a.R, Rmin=a.Rmin, Rmax=a.Rmax,
            kv_share=bool(a.kv_share), damp=bool(a.damp), modulate=bool(a.modulate), inject=a.inject,
-           cr=a.cr if a.kind != "dense" else 0.0, cr_rho=a.cr_rho).to(dev)
+           cr=a.cr if a.kind != "dense" else 0.0, cr_rho=a.cr_rho, inject_init=a.inject_init).to(dev)
 n_params = model.n_params()
 eff_layers = a.n_layers if a.kind == "dense" else a.n_pre + a.R * a.n_core + a.n_post
 non_emb = n_params - model.tok.weight.numel() - model.pos.weight.numel()

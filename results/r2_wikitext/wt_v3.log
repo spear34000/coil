@@ -1,0 +1,14 @@
+wt_v3 step 0 loss 5.6130 gn 3.44 t 1s
+wt_v3 step 250 loss 2.4078 gn 0.45 t 147s
+wt_v3 step 500 loss 2.0901 gn 1.64 t 281s
+wt_v3 step 750 loss 2.0388 gn 9.00 t 420s
+wt_v3 step 1000 loss 1.7902 gn 2.74 t 568s
+wt_v3 step 1250 loss 1.7675 gn 1.84 t 704s
+wt_v3 step 1500 loss 1.7081 gn 2.34 t 845s
+wt_v3 step 1750 loss 1.6545 gn 3.67 t 994s
+wt_v3 step 2000 loss 1.6384 gn 2.97 t 1151s
+wt_v3 step 2250 loss 1.5759 gn 2.42 t 1315s
+wt_v3 step 2500 loss 1.5533 gn 1.59 t 1454s
+wt_v3 step 2750 loss 1.5714 gn 2.19 t 1605s
+wt_v3 step 2999 loss 1.5743 gn 2.31 t 1754s
+RESULT wt_v3 params 648112 bpc 2.2036 time 1754

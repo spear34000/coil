@@ -1,0 +1,14 @@
+wt_dense3_s1 step 0 loss 5.5633 gn 4.84 t 0s
+wt_dense3_s1 step 250 loss 2.3043 gn 1.00 t 58s
+wt_dense3_s1 step 500 loss 2.1303 gn 2.23 t 117s
+wt_dense3_s1 step 750 loss 1.9202 gn 3.02 t 172s
+wt_dense3_s1 step 1000 loss 1.8106 gn 1.87 t 223s
+wt_dense3_s1 step 1250 loss 1.7205 gn 1.61 t 277s
+wt_dense3_s1 step 1500 loss 1.6829 gn 2.18 t 343s
+wt_dense3_s1 step 1750 loss 1.6759 gn 1.76 t 411s
+wt_dense3_s1 step 2000 loss 1.5524 gn 1.83 t 470s
+wt_dense3_s1 step 2250 loss 1.5533 gn 2.81 t 523s
+wt_dense3_s1 step 2500 loss 1.4961 gn 1.82 t 581s
+wt_dense3_s1 step 2750 loss 1.5055 gn 2.02 t 640s
+wt_dense3_s1 step 2999 loss 1.4692 gn 1.91 t 695s
+RESULT wt_dense3_s1 params 639872 bpc 2.1672 time 695
