@@ -1,0 +1,55 @@
+# Run a command on a Modal GPU without the token leaving GitHub's secret store.
+# Setup (once): Settings -> Secrets and variables -> Actions -> secrets MODAL_TOKEN_ID, MODAL_TOKEN_SECRET
+name: modal
+on:
+  workflow_dispatch:
+    inputs:
+      cmd:
+        description: "command to run inside the repo on the GPU (write outputs under /vol)"
+        required: true
+        default: "python bench_gpu.py"
+      gpu:
+        description: "Modal GPU type (T4, L4, A10G, A100, H100)"
+        required: true
+        default: T4
+      timeout_h:
+        description: "function timeout in hours"
+        required: false
+        default: "2"
+      fetch:
+        description: "optional volume path to download as an artifact afterwards (e.g. runs/x)"
+        required: false
+        default: ""
+permissions:
+  contents: read
+jobs:
+  modal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      COIL_GPU: ${{ inputs.gpu }}
+      COIL_TIMEOUT_H: ${{ inputs.timeout_h }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q "modal>=1.0"
+      - name: check setup
+        run: test -n "$MODAL_TOKEN_ID" && test -n "$MODAL_TOKEN_SECRET" || { echo "MODAL_TOKEN_ID / MODAL_TOKEN_SECRET secrets are not set"; exit 1; }
+      - name: run
+        run: modal run modal_app.py --cmd "${{ inputs.cmd }}"
+      - name: fetch
+        if: inputs.fetch != ''
+        run: |
+          mkdir -p modal_out
+          modal volume get coil-data "${{ inputs.fetch }}" modal_out/
+          find modal_out -name '*.pt' -delete
+          ls -laR modal_out | head -40
+      - uses: actions/upload-artifact@v4
+        if: inputs.fetch != ''
+        with:
+          name: modal-output
+          path: modal_out
