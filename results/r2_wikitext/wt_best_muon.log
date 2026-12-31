@@ -1,0 +1,14 @@
+wt_best_muon step 0 loss 5.6312 gn 4.16 t 1s
+wt_best_muon step 250 loss 1.9533 gn 0.68 t 125s
+wt_best_muon step 500 loss 1.6691 gn 0.46 t 245s
+wt_best_muon step 750 loss 1.6548 gn 0.42 t 373s
+wt_best_muon step 1000 loss 1.4781 gn 0.36 t 490s
+wt_best_muon step 1250 loss 1.4609 gn 0.35 t 602s
+wt_best_muon step 1500 loss 1.4545 gn 0.36 t 711s
+wt_best_muon step 1750 loss 1.4318 gn 0.34 t 814s
+wt_best_muon step 2000 loss 1.4055 gn 0.38 t 921s
+wt_best_muon step 2250 loss 1.3847 gn 0.35 t 1030s
+wt_best_muon step 2500 loss 1.3689 gn 0.34 t 1143s
+wt_best_muon step 2750 loss 1.3925 gn 0.38 t 1257s
+wt_best_muon step 2999 loss 1.3939 gn 0.37 t 1367s
+RESULT wt_best_muon params 648112 bpc 1.95 time 1367
