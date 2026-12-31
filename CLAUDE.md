@@ -13,6 +13,27 @@
 
 이 중 2번은 소규모에서 근거가 있고, 3번은 아직 근거가 없다. 지금 가장 중요한 실험은 아래 작업 보드의 T5(작은 모델로 변환 + 회복 곡선)다.
 
+## 북극성: GPT-6 Luna의 80% 이상
+
+사용자가 정한 절대 목표는 합법적인 방법으로 GPT-6 Luna 성능의 80% 이상을 내는 것이다. 2026-12-31 기준 Artificial Analysis 집계로는 공개 가중치 모델 Qwen4-35B-A3B(Apache-2.0, 전체 35B·활성 3B)가 Intelligence Index에서 Luna(max)와 같은 24점이다. 그래서 종합 지표의 80%는 이 모델을 그대로 쓰면 이미 넘는다. 남은 격차는 개별 벤치마크에 있다.
+
+| 벤치마크 | GPT-6 Luna (max) | Qwen4-35B-A3B (xhigh) | 비율 |
+| --- | --- | --- | --- |
+| HLE-Diamond | 22.2% | 11.1% | 50% |
+| FrontierCode-AA 2.0 | 25.2% | 16.1% | 64% |
+| GDP.pdf v1.1 | 39.4% | 31.4% | 80% |
+| Terminal-Bench 4.1 | 12.6% | 21.7% | 172% |
+| AutomationBench-AA v1.5 | 45.9% | 49.1% | 107% |
+
+출처: artificialanalysis.ai/models/comparisons/gpt-6-luna-vs-qwen4-35b-a3b (2026-12-31 조회).
+
+규칙: GPT-6 Luna의 출력으로 모델을 학습하지 않는다. OpenAI 이용약관이 경쟁 모델 개발에 출력을 쓰는 것을 금지한다. 비교 숫자는 공개 벤치마크만 쓴다.
+
+이 프로젝트에서 북극성으로 가는 길:
+1. Qwen4-35B-A3B를 기반 모델로 삼아 사용자 노트북(32GB)에서 돌린다(T6).
+2. 약한 영역(HLE, FrontierCode)은 모델을 키우지 않고 추론 시 연산, 코드 실행 도구, 검색으로 보강한다.
+3. Coil 연구 결과(조기 종료, 캐시 상주, 깊이 조절)는 이 모델을 노트북에서 빠르게 돌리는 데 쓴다.
+
 ## 지금까지 확인된 것 (README 표가 원본)
 
 - 같은 파라미터에서 루프가 dense를 이긴다. WikiText 60MB 바이트 단위 0.64M 모델, 두 시드에서 기본 루프 2.135/2.133, dense 3층 2.163/2.167 bpc.
@@ -48,6 +69,7 @@
 | T3 | 기본 루프 대비 남은 0.016 bpc 차이 줄이기 | 클라우드 | 대기 |
 | T4 | 캐시 상주 int4 디코드 커널로 실제 tok/s 측정 | Claude Code | 대기 |
 | T5 | Qwen3-0.6B → Coil 변환 + LoRA 증류 회복 곡선 | Claude Code | 대기 |
+| T6 | 노트북에서 Qwen4-35B-A3B 실행, tok/s·메모리 측정, 공개 벤치 일부 재현 | Claude Code | 대기 |
 
 ### T1. 노트북 캐시 절벽
 
@@ -85,6 +107,14 @@ Kern.cpp(사용자의 C++20 추론 엔진 프로젝트)와 연결할 수 있다.
 4. 고유 파라미터 비율 대비 회복률 곡선을 README에 추가한다.
 
 이 곡선이 "작은 학습으로 큰 모델의 지식을 싼 구조로 옮길 수 있는가"에 대한 첫 직접 근거가 된다.
+
+### T6. 북극성 기반 모델 실행
+
+```bash
+llama-server -hf unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS -c 32768
+```
+
+Unsloth 문서는 24GB 장치에서 UD-IQ4_XS부터 시작하라고 한다. 노트북(Core Ultra 7 258V, RAM 32GB, iGPU 공유 메모리)에서 다음을 잰다: 생성 tok/s, 프롬프트 처리 tok/s, 최대 메모리. 측정은 CPU와 Vulkan 각각, MTP 드래프트(`--spec-type draft-mtp`)를 켠 경우와 끈 경우로 나눈다. 공개 벤치마크 일부(예: GPQA 샘플, 한국어 질의)를 돌려 결과를 `results/north_star/`에 남긴다.
 
 ## 주요 명령
 
