@@ -1,0 +1,51 @@
+device=cuda amp=fp16 params=51.6M non-emb=25.3M effective_layers=12 ~0.38 GFLOP/token
+tokens/step=262,144 accum=32 steps=228
+step 10/228 loss 10.0025 gn 1.96 lr 8.25e-05 23.8k tok/s
+step 20/228 loss 9.3934 gn 1.89 lr 1.58e-04 22.5k tok/s
+EVAL {'step': 25, 'tokens': 6553600, 'train_loss': 8.980310678482056, 'val_loss': 8.908461380004884, 'gn': 1.7934476137161255, 'elapsed': 294.156617641449}
+step 30/228 loss 8.5510 gn 1.63 lr 2.32e-04 21.9k tok/s
+step 40/228 loss 7.7737 gn 0.90 lr 3.07e-04 21.8k tok/s
+step 50/228 loss 7.4716 gn 0.52 lr 3.82e-04 21.5k tok/s
+EVAL {'step': 50, 'tokens': 13107200, 'train_loss': 7.471588730812073, 'val_loss': 7.54332127571106, 'gn': 0.5220826864242554, 'elapsed': 612.2404055595398}
+step 60/228 loss 7.3445 gn 0.59 lr 4.58e-04 21.2k tok/s
+step 70/228 loss 7.0943 gn 0.51 lr 5.32e-04 21.0k tok/s
+EVAL {'step': 75, 'tokens': 19660800, 'train_loss': 7.01652504503727, 'val_loss': 7.034153413772583, 'gn': 0.5986128449440002, 'elapsed': 937.3186779022217}
+step 80/228 loss 6.9447 gn 0.91 lr 6.07e-04 20.9k tok/s
+step 90/228 loss 6.8273 gn 0.62 lr 6.83e-04 20.9k tok/s
+step 100/228 loss 6.6932 gn 0.45 lr 7.57e-04 20.9k tok/s
+EVAL {'step': 100, 'tokens': 26214400, 'train_loss': 6.693152606487274, 'val_loss': 6.769991135597229, 'gn': 0.44592928886413574, 'elapsed': 1256.8889417648315}
+step 110/228 loss 6.5884 gn 0.47 lr 8.33e-04 20.8k tok/s
+step 120/228 loss 6.5252 gn 0.42 lr 9.07e-04 20.9k tok/s
+EVAL {'step': 125, 'tokens': 32768000, 'train_loss': 6.495186433196068, 'val_loss': 6.564083623886108, 'gn': 0.44056427478790283, 'elapsed': 1577.5619912147522}
+step 130/228 loss 6.5158 gn 0.44 lr 9.83e-04 20.7k tok/s
+step 140/228 loss 6.3914 gn 0.62 lr 1.06e-03 20.6k tok/s
+step 150/228 loss 6.3441 gn 0.57 lr 1.13e-03 20.6k tok/s
+EVAL {'step': 150, 'tokens': 39321600, 'train_loss': 6.344118669629097, 'val_loss': 6.390646147727966, 'gn': 0.5655304789543152, 'elapsed': 1913.6638536453247}
+step 160/228 loss 6.2835 gn 0.43 lr 1.21e-03 20.5k tok/s
+step 170/228 loss 6.2549 gn 0.48 lr 1.28e-03 20.6k tok/s
+EVAL {'step': 175, 'tokens': 45875200, 'train_loss': 6.19696818292141, 'val_loss': 6.247546553611755, 'gn': 0.4863722026348114, 'elapsed': 2228.734669446945}
+step 180/228 loss 6.1795 gn 0.51 lr 1.36e-03 20.6k tok/s
+step 190/228 loss 6.1083 gn 0.56 lr 1.43e-03 20.6k tok/s
+step 200/228 loss 6.0774 gn 0.42 lr 1.50e-03 20.6k tok/s
+EVAL {'step': 200, 'tokens': 52428800, 'train_loss': 6.077436000108719, 'val_loss': 6.099998164176941, 'gn': 0.41668587923049927, 'elapsed': 2542.1832296848297}
+step 210/228 loss 5.9795 gn 0.29 lr 1.12e-03 20.7k tok/s
+step 220/228 loss 5.9625 gn 0.22 lr 4.04e-04 20.6k tok/s
+EVAL {'step': 225, 'tokens': 58982400, 'train_loss': 5.90003314614296, 'val_loss': 5.9537536144256595, 'gn': 0.20748013257980347, 'elapsed': 2864.0325462818146}
+EVAL {'step': 228, 'tokens': 59768832, 'train_loss': 5.919007375836372, 'val_loss': 5.948662519454956, 'gn': 0.20733828842639923, 'elapsed': 2899.2474796772003}
+Traceback (most recent call last):
+  File "/kaggle/working/coil/train_gpu.py", line 202, in <module>
+    vl, lu = evaluate(R=a.Rmax, eps=eps, nb=2 * a.eval_batches)
+             ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+  File "/kaggle/working/coil/train_gpu.py", line 151, in evaluate
+    lg, st = model(x, R=R, exit_eps=eps); lu.append(st["loops_used"])
+             ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/kaggle/working/coil/coil/model.py", line 188, in forward
+    h_new = torch.where(active, h_new, h)
+RuntimeError: Expected all tensors to be on the same device, but found at least two devices, cuda:0 and cpu!

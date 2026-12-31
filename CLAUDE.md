@@ -54,7 +54,7 @@
 - 현재 최고 Coil 설정은 `--kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0`이다. 두 시드에서 2.151/2.150 bpc이고, R=12에서 2.21로 버틴다. 조기 종료 ε=0.1에서 평균 3.5루프에 2.152다.
 - 학습 없는 변환(Qwen3-0.6B 층 공유 + SVD LoRA)은 perplexity를 15.6에서 3,000 이상으로 망가뜨린다.
 - CPU 캐시 효과: 공유 가중치가 L3에 들어가면 같은 연산량에서 디코드가 1.29~1.55배 빨랐다(서버 VM 실측, 노트북은 미측정).
-- Kaggle T4에서 `train_gpu.py` 처리량은 초당 4,000~6,000토큰으로, 예상의 약 10분의 1이다(원인 미확인).
+- Kaggle T4 처리량 문제는 해결됐다. T4가 bf16을 지원한다고 답하지만 실제로는 흉내만 내서 10배 느렸다. fp16으로 바꾸자 dense8 초당 30,897토큰, Coil 22,919토큰이 나왔다(`bench_gpu.py`).
 
 ## 작업 규칙
 
@@ -77,9 +77,11 @@
 
 | ID | 작업 | 담당 | 상태 |
 | --- | --- | --- | --- |
-| K1 | Kaggle 60M 비교 4종(dense8, dense12, coil_fix, coil_best), 각 6,000만 토큰 | 클라우드 | 진행 중 (버전 5) |
+| K1 | Kaggle 60M 비교 4종(dense8, dense12, coil_fix, coil_best), 각 6,000만 토큰 | 클라우드 | 완료: dense8 5.743이 최저, 학습이 너무 짧아 판단 보류 |
+| K2 | Kaggle dense8 vs Coil 최고 설정, ReLU², 각 3억 토큰 | 클라우드 | 진행 중 |
+| K3 | Kaggle CPU 세션 d=256 비교(dense3, dense6, 루프, Coil 최고) | 클라우드 | 진행 중 |
 | T1 | 노트북(Core Ultra 7 258V)에서 캐시 절벽 측정 | Claude Code | 대기 |
-| T2 | `train_gpu.py` 처리량 병목 찾기 및 개선 | Claude Code | 대기 |
+| T2 | `train_gpu.py` 처리량 병목 찾기 및 개선 | 클라우드 | 완료: T4 bf16 흉내가 원인, fp16으로 약 5배 |
 | T3 | 기본 루프 대비 남은 0.016 bpc 차이 줄이기 | 클라우드 | 완료: 고정 일정 2.206, 정규화 재주입 2.411, 2단계 2.160/2.159로 모두 2.151 미달, 차이 그대로 |
 | T4 | 캐시 상주 int4 디코드 커널로 실제 tok/s 측정 | Claude Code | 대기 |
 | T5 | Qwen3-0.6B → Coil 변환 + LoRA 증류 회복 곡선 | Claude Code | 대기 |

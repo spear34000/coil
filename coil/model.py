@@ -182,8 +182,8 @@ class LM(nn.Module):
             inj = h
             R = R or self.R
             shared_kv = None
-            active = torch.ones(B, T, 1, dtype=torch.bool)
-            loops_used = torch.zeros(B, T)
+            active = torch.ones(B, T, 1, dtype=torch.bool, device=idx.device)
+            loops_used = torch.zeros(B, T, device=idx.device)
             deltas = []
             prev_rel = None
             pen = []
