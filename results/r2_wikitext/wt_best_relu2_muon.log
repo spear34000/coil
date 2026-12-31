@@ -1,0 +1,14 @@
+wt_best_relu2_muon step 0 loss 5.6390 gn 5.16 t 1s
+wt_best_relu2_muon step 250 loss 1.9801 gn 0.63 t 147s
+wt_best_relu2_muon step 500 loss 1.7496 gn 0.45 t 265s
+wt_best_relu2_muon step 750 loss 1.7150 gn 0.45 t 402s
+wt_best_relu2_muon step 1000 loss 1.5461 gn 0.41 t 526s
+wt_best_relu2_muon step 1250 loss 1.5470 gn 0.39 t 656s
+wt_best_relu2_muon step 1500 loss 1.5229 gn 0.39 t 778s
+wt_best_relu2_muon step 1750 loss 1.4980 gn 0.41 t 904s
+wt_best_relu2_muon step 2000 loss 1.4649 gn 0.41 t 1034s
+wt_best_relu2_muon step 2250 loss 1.4340 gn 0.37 t 1181s
+wt_best_relu2_muon step 2500 loss 1.4367 gn 0.37 t 1332s
+wt_best_relu2_muon step 2750 loss 1.4400 gn 0.40 t 1487s
+wt_best_relu2_muon step 2999 loss 1.4415 gn 0.42 t 1631s
+RESULT wt_best_relu2_muon params 648112 bpc 2.0277 time 1631

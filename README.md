@@ -191,6 +191,18 @@ python train_gpu.py --preset 1b --kind coil --n_pre 2 --n_core 5 --n_post 2 --R 
 
 Muon은 절반의 스텝으로 가장 좋은 AdamW 전체 학습보다 0.10 낮다. 같은 품질 기준 토큰 효율이 2배 이상이다. 단일 시드다.
 
+Muon은 구조 비교의 결론도 바꾼다(3,000스텝, 검증 bpc):
+
+| 모델 | AdamW GELU | AdamW ReLU² | Muon GELU | Muon ReLU² |
+| --- | --- | --- | --- | --- |
+| dense 3층 | 2.163 | 2.127 | **1.954** | 2.020 |
+| 기본 루프 (R=4 고정) | 2.135 | 2.104 | **1.954** | 1.985 |
+| Coil 최고 설정 | 2.151 | 2.123 | — | 2.028 |
+
+- Muon + GELU에서 루프와 dense가 1.954로 같다. AdamW에서 보인 루프의 우위(0.03)는 dense가 AdamW로 덜 학습된 탓이 컸다.
+- ReLU²는 AdamW에서는 도움이 됐지만 Muon에서는 0.03~0.07 나빠진다.
+- 그래서 이 소규모 설정에서 Coil의 확인된 장점은 품질이 아니라 깊이 유연성과 조기 종료(같은 품질에 더 적은 루프), 그리고 CPU에서의 캐시 상주다.
+
 **처리량** (Kaggle T4 1장, 합성 토큰, `bench_gpu.py`, `results/bench/t4_throughput.json`, 초당 토큰):
 
 | 설정 | dense8 | Coil |

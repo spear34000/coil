@@ -1,0 +1,14 @@
+wt_dense3_relu2_muon step 0 loss 5.5879 gn 5.76 t 0s
+wt_dense3_relu2_muon step 250 loss 1.9740 gn 0.68 t 60s
+wt_dense3_relu2_muon step 500 loss 1.7217 gn 0.41 t 127s
+wt_dense3_relu2_muon step 750 loss 1.7008 gn 0.39 t 187s
+wt_dense3_relu2_muon step 1000 loss 1.5277 gn 0.33 t 244s
+wt_dense3_relu2_muon step 1250 loss 1.5260 gn 0.34 t 301s
+wt_dense3_relu2_muon step 1500 loss 1.5016 gn 0.34 t 361s
+wt_dense3_relu2_muon step 1750 loss 1.4768 gn 0.31 t 420s
+wt_dense3_relu2_muon step 2000 loss 1.4501 gn 0.34 t 477s
+wt_dense3_relu2_muon step 2250 loss 1.4235 gn 0.33 t 533s
+wt_dense3_relu2_muon step 2500 loss 1.4170 gn 0.32 t 591s
+wt_dense3_relu2_muon step 2750 loss 1.4358 gn 0.34 t 651s
+wt_dense3_relu2_muon step 2999 loss 1.4374 gn 0.35 t 715s
+RESULT wt_dense3_relu2_muon params 639872 bpc 2.0198 time 715

@@ -1,0 +1,14 @@
+wt_loop_relu2_muon step 0 loss 5.5705 gn 7.96 t 0s
+wt_loop_relu2_muon step 250 loss 1.9801 gn 0.68 t 136s
+wt_loop_relu2_muon step 500 loss 1.7213 gn 0.45 t 241s
+wt_loop_relu2_muon step 750 loss 1.6808 gn 0.40 t 357s
+wt_loop_relu2_muon step 1000 loss 1.5085 gn 0.36 t 480s
+wt_loop_relu2_muon step 1250 loss 1.5079 gn 0.35 t 601s
+wt_loop_relu2_muon step 1500 loss 1.4782 gn 0.33 t 713s
+wt_loop_relu2_muon step 1750 loss 1.4535 gn 0.32 t 821s
+wt_loop_relu2_muon step 2000 loss 1.4339 gn 0.35 t 940s
+wt_loop_relu2_muon step 2250 loss 1.4018 gn 0.32 t 1059s
+wt_loop_relu2_muon step 2500 loss 1.4011 gn 0.32 t 1185s
+wt_loop_relu2_muon step 2750 loss 1.4097 gn 0.35 t 1320s
+wt_loop_relu2_muon step 2999 loss 1.4091 gn 0.34 t 1448s
+RESULT wt_loop_relu2_muon params 639872 bpc 1.9845 time 1448
