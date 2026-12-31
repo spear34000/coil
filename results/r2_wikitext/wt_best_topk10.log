@@ -1,0 +1,14 @@
+wt_best_topk10 step 0 loss 5.6474 gn 3.25 t 1s
+wt_best_topk10 step 250 loss 2.4674 gn 0.51 t 148s
+wt_best_topk10 step 500 loss 2.2038 gn 0.70 t 299s
+wt_best_topk10 step 750 loss 2.0587 gn 0.80 t 455s
+wt_best_topk10 step 1000 loss 1.8556 gn 0.80 t 604s
+wt_best_topk10 step 1250 loss 1.7859 gn 0.72 t 762s
+wt_best_topk10 step 1500 loss 1.7406 gn 0.78 t 919s
+wt_best_topk10 step 1750 loss 1.6870 gn 0.85 t 1076s
+wt_best_topk10 step 2000 loss 1.6552 gn 0.95 t 1232s
+wt_best_topk10 step 2250 loss 1.6077 gn 0.74 t 1394s
+wt_best_topk10 step 2500 loss 1.5995 gn 0.95 t 1550s
+wt_best_topk10 step 2750 loss 1.5844 gn 0.76 t 1710s
+wt_best_topk10 step 2999 loss 1.6199 gn 1.10 t 1865s
+RESULT wt_best_topk10 params 648112 bpc 2.2515 time 1865
