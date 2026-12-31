@@ -100,6 +100,10 @@ for args in [
     dict(name="coil baseline (as train_gpu)", kind="coil"),
     dict(name="coil mbs16", kind="coil", mbs=16),
 ]:
-    rows.append(run(**args))
+    try:
+        rows.append(run(**args))
+    except Exception as e:  # keep going: one variant failing (e.g. compile) must not hide the others
+        print(json.dumps({"name": args["name"], "error": repr(e)[:300]}), flush=True)
+        torch.cuda.empty_cache()
 json.dump(rows, open("bench_gpu.json", "w"), indent=1)
 print("DONE", flush=True)
