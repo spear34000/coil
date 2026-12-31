@@ -1,0 +1,13 @@
+{
+ "params": 51454464,
+ "non_emb": 25174528,
+ "eff_layers": 8,
+ "steps": 1144,
+ "planned_steps": 1144,
+ "tokens": 299892736,
+ "truncated": false,
+ "train_hours": 2.8807063586182062,
+ "res": {
+  "val_loss": 3.827398830652237
+ }
+}

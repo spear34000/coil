@@ -1,0 +1,140 @@
+device=cuda amp=fp16 params=51.6M non-emb=25.3M effective_layers=12 ~0.38 GFLOP/token
+tokens/step=262,144 accum=32 steps=1,144
+step 10/1144 loss 10.5983 gn 3.48 lr 8.25e-05 24.8k tok/s
+step 20/1144 loss 9.8223 gn 2.63 lr 1.58e-04 22.8k tok/s
+step 30/1144 loss 8.8200 gn 2.06 lr 2.32e-04 22.5k tok/s
+step 40/1144 loss 7.8994 gn 1.39 lr 3.07e-04 22.4k tok/s
+step 50/1144 loss 7.4037 gn 2.48 lr 3.82e-04 22.2k tok/s
+EVAL {'step': 50, 'tokens': 13107200, 'train_loss': 7.403728812932968, 'val_loss': 7.450462341308594, 'gn': 2.4835867881774902, 'elapsed': 594.598878622055}
+step 60/1144 loss 7.1657 gn 0.80 lr 4.58e-04 21.9k tok/s
+step 70/1144 loss 6.8792 gn 1.10 lr 5.32e-04 21.7k tok/s
+step 80/1144 loss 6.6065 gn 0.77 lr 6.07e-04 21.7k tok/s
+step 90/1144 loss 6.4295 gn 0.42 lr 6.83e-04 21.8k tok/s
+step 100/1144 loss 6.2530 gn 0.54 lr 7.57e-04 21.8k tok/s
+EVAL {'step': 100, 'tokens': 26214400, 'train_loss': 6.253025069832802, 'val_loss': 6.326762747764588, 'gn': 0.5396134853363037, 'elapsed': 1206.3788294792175}
+step 110/1144 loss 6.1141 gn 0.51 lr 8.33e-04 21.7k tok/s
+step 120/1144 loss 6.0129 gn 0.42 lr 9.07e-04 21.8k tok/s
+step 130/1144 loss 6.0101 gn 0.71 lr 9.83e-04 21.7k tok/s
+step 140/1144 loss 5.8653 gn 0.63 lr 1.06e-03 21.6k tok/s
+step 150/1144 loss 5.7912 gn 0.43 lr 1.13e-03 21.6k tok/s
+EVAL {'step': 150, 'tokens': 39321600, 'train_loss': 5.791165888309479, 'val_loss': 5.847475576400757, 'gn': 0.42951521277427673, 'elapsed': 1827.6796958446503}
+step 160/1144 loss 5.7273 gn 0.37 lr 1.21e-03 21.5k tok/s
+step 170/1144 loss 5.6939 gn 0.40 lr 1.28e-03 21.6k tok/s
+step 180/1144 loss 5.5879 gn 0.37 lr 1.36e-03 21.6k tok/s
+step 190/1144 loss 5.4962 gn 0.46 lr 1.43e-03 21.6k tok/s
+step 200/1144 loss 5.5057 gn 0.62 lr 1.50e-03 21.7k tok/s
+EVAL {'step': 200, 'tokens': 52428800, 'train_loss': 5.505658581852913, 'val_loss': 5.498036861419678, 'gn': 0.6182277202606201, 'elapsed': 2419.2412724494934}
+step 210/1144 loss 5.3935 gn 0.70 lr 1.50e-03 21.7k tok/s
+step 220/1144 loss 5.3333 gn 0.48 lr 1.50e-03 21.7k tok/s
+step 230/1144 loss 5.2706 gn 0.53 lr 1.50e-03 21.7k tok/s
+step 240/1144 loss 5.1077 gn 0.42 lr 1.49e-03 21.7k tok/s
+step 250/1144 loss 5.0642 gn 0.49 lr 1.49e-03 21.7k tok/s
+EVAL {'step': 250, 'tokens': 65536000, 'train_loss': 5.064192026853561, 'val_loss': 5.104833102226257, 'gn': 0.48951488733291626, 'elapsed': 3023.8249776363373}
+step 260/1144 loss 4.9806 gn 0.46 lr 1.49e-03 21.7k tok/s
+step 270/1144 loss 4.9522 gn 0.52 lr 1.48e-03 21.7k tok/s
+step 280/1144 loss 4.8719 gn 0.45 lr 1.48e-03 21.7k tok/s
+step 290/1144 loss 4.8079 gn 0.44 lr 1.47e-03 21.7k tok/s
+step 300/1144 loss 4.7943 gn 0.45 lr 1.46e-03 21.7k tok/s
+EVAL {'step': 300, 'tokens': 78643200, 'train_loss': 4.7943095266819, 'val_loss': 4.8174890041351315, 'gn': 0.4518565237522125, 'elapsed': 3622.758038520813}
+step 310/1144 loss 4.7131 gn 0.45 lr 1.46e-03 21.7k tok/s
+step 320/1144 loss 4.6660 gn 0.42 lr 1.45e-03 21.7k tok/s
+step 330/1144 loss 4.6420 gn 0.44 lr 1.44e-03 21.7k tok/s
+step 340/1144 loss 4.6019 gn 0.51 lr 1.43e-03 21.7k tok/s
+step 350/1144 loss 4.5186 gn 0.40 lr 1.42e-03 21.7k tok/s
+EVAL {'step': 350, 'tokens': 91750400, 'train_loss': 4.518583297729492, 'val_loss': 4.587428855895996, 'gn': 0.40307891368865967, 'elapsed': 4232.137361288071}
+step 360/1144 loss 4.4898 gn 0.42 lr 1.41e-03 21.7k tok/s
+step 370/1144 loss 4.4787 gn 0.51 lr 1.39e-03 21.7k tok/s
+step 380/1144 loss 4.4330 gn 0.40 lr 1.38e-03 21.7k tok/s
+step 390/1144 loss 4.3944 gn 0.42 lr 1.37e-03 21.7k tok/s
+step 400/1144 loss 4.3753 gn 0.50 lr 1.36e-03 21.8k tok/s
+EVAL {'step': 400, 'tokens': 104857600, 'train_loss': 4.375277161598206, 'val_loss': 4.409614324569702, 'gn': 0.5013334155082703, 'elapsed': 4820.574676036835}
+step 410/1144 loss 4.3620 gn 0.49 lr 1.34e-03 21.7k tok/s
+step 420/1144 loss 4.3123 gn 0.40 lr 1.33e-03 21.8k tok/s
+step 430/1144 loss 4.2838 gn 0.50 lr 1.31e-03 21.8k tok/s
+step 440/1144 loss 4.3258 gn 0.57 lr 1.30e-03 21.8k tok/s
+step 450/1144 loss 4.2555 gn 0.39 lr 1.28e-03 21.8k tok/s
+EVAL {'step': 450, 'tokens': 117964800, 'train_loss': 4.255496546626091, 'val_loss': 4.313460874557495, 'gn': 0.38719442486763, 'elapsed': 5409.310794591904}
+step 460/1144 loss 4.2765 gn 0.44 lr 1.26e-03 21.8k tok/s
+step 470/1144 loss 4.2278 gn 0.40 lr 1.25e-03 21.8k tok/s
+step 480/1144 loss 4.2334 gn 0.42 lr 1.23e-03 21.9k tok/s
+step 490/1144 loss 4.2528 gn 0.45 lr 1.21e-03 21.9k tok/s
+step 500/1144 loss 4.1881 gn 0.41 lr 1.19e-03 21.9k tok/s
+EVAL {'step': 500, 'tokens': 131072000, 'train_loss': 4.188139393925667, 'val_loss': 4.234351730346679, 'gn': 0.40673765540122986, 'elapsed': 5988.22466301918}
+step 510/1144 loss 4.1692 gn 0.38 lr 1.17e-03 21.9k tok/s
+step 520/1144 loss 4.1190 gn 0.44 lr 1.15e-03 21.9k tok/s
+step 530/1144 loss 4.0942 gn 0.36 lr 1.13e-03 21.9k tok/s
+step 540/1144 loss 4.1169 gn 0.40 lr 1.11e-03 21.9k tok/s
+step 550/1144 loss 4.1232 gn 0.44 lr 1.09e-03 21.9k tok/s
+EVAL {'step': 550, 'tokens': 144179200, 'train_loss': 4.123198948800564, 'val_loss': 4.134867429733276, 'gn': 0.4417917728424072, 'elapsed': 6598.672070264816}
+step 560/1144 loss 4.0886 gn 0.31 lr 1.07e-03 21.8k tok/s
+step 570/1144 loss 4.0784 gn 0.36 lr 1.05e-03 21.9k tok/s
+step 580/1144 loss 4.0570 gn 0.32 lr 1.03e-03 21.9k tok/s
+step 590/1144 loss 4.0739 gn 0.30 lr 1.01e-03 21.9k tok/s
+step 600/1144 loss 4.0131 gn 0.31 lr 9.85e-04 21.9k tok/s
+EVAL {'step': 600, 'tokens': 157286400, 'train_loss': 4.0130564123392105, 'val_loss': 4.079103076457978, 'gn': 0.3079308867454529, 'elapsed': 7192.548241376877}
+step 610/1144 loss 4.0598 gn 0.42 lr 9.63e-04 21.9k tok/s
+step 620/1144 loss 4.0373 gn 0.29 lr 9.41e-04 21.9k tok/s
+step 630/1144 loss 4.0113 gn 0.35 lr 9.19e-04 21.9k tok/s
+step 640/1144 loss 3.9965 gn 0.33 lr 8.97e-04 21.9k tok/s
+step 650/1144 loss 3.9952 gn 0.32 lr 8.74e-04 21.9k tok/s
+EVAL {'step': 650, 'tokens': 170393600, 'train_loss': 3.9952229633927345, 'val_loss': 4.033388221263886, 'gn': 0.32270315289497375, 'elapsed': 7786.260396242142}
+step 660/1144 loss 3.9977 gn 0.32 lr 8.52e-04 21.9k tok/s
+step 670/1144 loss 3.9325 gn 0.30 lr 8.29e-04 21.9k tok/s
+step 680/1144 loss 3.9725 gn 0.32 lr 8.07e-04 21.9k tok/s
+step 690/1144 loss 3.9557 gn 0.28 lr 7.85e-04 21.9k tok/s
+step 700/1144 loss 3.9558 gn 0.31 lr 7.62e-04 21.8k tok/s
+EVAL {'step': 700, 'tokens': 183500800, 'train_loss': 3.9557842314243317, 'val_loss': 3.984613823890686, 'gn': 0.3090914785861969, 'elapsed': 8404.111182689667}
+step 710/1144 loss 3.9410 gn 0.31 lr 7.40e-04 21.8k tok/s
+step 720/1144 loss 3.9570 gn 0.29 lr 7.18e-04 21.8k tok/s
+step 730/1144 loss 3.9281 gn 0.29 lr 6.96e-04 21.8k tok/s
+step 740/1144 loss 3.9250 gn 0.26 lr 6.74e-04 21.8k tok/s
+step 750/1144 loss 3.9493 gn 0.30 lr 6.52e-04 21.8k tok/s
+EVAL {'step': 750, 'tokens': 196608000, 'train_loss': 3.9493491500616074, 'val_loss': 3.9448912739753723, 'gn': 0.29610875248908997, 'elapsed': 9010.513017654419}
+step 760/1144 loss 3.8993 gn 0.36 lr 6.30e-04 21.8k tok/s
+step 770/1144 loss 3.9238 gn 0.35 lr 6.09e-04 21.8k tok/s
+step 780/1144 loss 3.9651 gn 0.45 lr 5.88e-04 21.8k tok/s
+step 790/1144 loss 3.8751 gn 0.23 lr 5.67e-04 21.8k tok/s
+step 800/1144 loss 3.8634 gn 0.23 lr 5.46e-04 21.8k tok/s
+EVAL {'step': 800, 'tokens': 209715200, 'train_loss': 3.863428682088852, 'val_loss': 3.9087478876113892, 'gn': 0.23190301656723022, 'elapsed': 9617.977469682693}
+step 810/1144 loss 3.8942 gn 0.28 lr 5.26e-04 21.8k tok/s
+step 820/1144 loss 3.8307 gn 0.24 lr 5.06e-04 21.8k tok/s
+step 830/1144 loss 3.8466 gn 0.25 lr 4.86e-04 21.8k tok/s
+step 840/1144 loss 3.8667 gn 0.32 lr 4.67e-04 21.8k tok/s
+step 850/1144 loss 3.8171 gn 0.27 lr 4.48e-04 21.8k tok/s
+EVAL {'step': 850, 'tokens': 222822400, 'train_loss': 3.8170837983489037, 'val_loss': 3.8812398314476013, 'gn': 0.27068331837654114, 'elapsed': 10220.418409585953}
+step 860/1144 loss 3.8630 gn 0.25 lr 4.30e-04 21.8k tok/s
+step 870/1144 loss 3.8021 gn 0.24 lr 4.12e-04 21.8k tok/s
+step 880/1144 loss 3.8549 gn 0.28 lr 3.94e-04 21.8k tok/s
+step 890/1144 loss 3.8199 gn 0.21 lr 3.77e-04 21.8k tok/s
+step 900/1144 loss 3.8297 gn 0.22 lr 3.61e-04 21.8k tok/s
+EVAL {'step': 900, 'tokens': 235929600, 'train_loss': 3.829707458615303, 'val_loss': 3.8536103487014772, 'gn': 0.21647827327251434, 'elapsed': 10813.932246208191}
+step 910/1144 loss 3.7687 gn 0.21 lr 3.45e-04 21.8k tok/s
+step 920/1144 loss 3.8139 gn 0.20 lr 3.29e-04 21.8k tok/s
+step 930/1144 loss 3.8082 gn 0.22 lr 3.14e-04 21.8k tok/s
+step 940/1144 loss 3.8144 gn 0.23 lr 3.00e-04 21.8k tok/s
+step 950/1144 loss 3.8089 gn 0.22 lr 2.86e-04 21.8k tok/s
+EVAL {'step': 950, 'tokens': 249036800, 'train_loss': 3.8089450299739838, 'val_loss': 3.8320899844169616, 'gn': 0.2159525603055954, 'elapsed': 11426.490002393723}
+step 960/1144 loss 3.7884 gn 0.22 lr 2.73e-04 21.8k tok/s
+step 970/1144 loss 3.7712 gn 0.20 lr 2.60e-04 21.8k tok/s
+step 980/1144 loss 3.7950 gn 0.20 lr 2.48e-04 21.8k tok/s
+step 990/1144 loss 3.7808 gn 0.19 lr 2.37e-04 21.8k tok/s
+step 1000/1144 loss 3.8095 gn 0.20 lr 2.26e-04 21.8k tok/s
+EVAL {'step': 1000, 'tokens': 262144000, 'train_loss': 3.8095273971557617, 'val_loss': 3.8141682267189028, 'gn': 0.1962181031703949, 'elapsed': 12017.195527553558}
+step 1010/1144 loss 3.7765 gn 0.19 lr 2.16e-04 21.8k tok/s
+step 1020/1144 loss 3.7927 gn 0.19 lr 2.07e-04 21.8k tok/s
+step 1030/1144 loss 3.7377 gn 0.20 lr 1.98e-04 21.8k tok/s
+step 1040/1144 loss 3.7498 gn 0.20 lr 1.90e-04 21.8k tok/s
+step 1050/1144 loss 3.7204 gn 0.19 lr 1.83e-04 21.8k tok/s
+EVAL {'step': 1050, 'tokens': 275251200, 'train_loss': 3.7204105630517006, 'val_loss': 3.7998980045318604, 'gn': 0.18743284046649933, 'elapsed': 12642.753869771957}
+step 1060/1144 loss 3.7888 gn 0.19 lr 1.76e-04 21.8k tok/s
+step 1070/1144 loss 3.7634 gn 0.18 lr 1.70e-04 21.8k tok/s
+step 1080/1144 loss 3.7718 gn 0.18 lr 1.65e-04 21.8k tok/s
+step 1090/1144 loss 3.7602 gn 0.18 lr 1.61e-04 21.8k tok/s
+step 1100/1144 loss 3.7810 gn 0.21 lr 1.57e-04 21.8k tok/s
+EVAL {'step': 1100, 'tokens': 288358400, 'train_loss': 3.7810248658061028, 'val_loss': 3.789641284942627, 'gn': 0.20913010835647583, 'elapsed': 13235.886468172073}
+step 1110/1144 loss 3.7373 gn 0.19 lr 1.54e-04 21.8k tok/s
+step 1120/1144 loss 3.7568 gn 0.19 lr 1.52e-04 21.8k tok/s
+step 1130/1144 loss 3.7652 gn 0.18 lr 1.51e-04 21.8k tok/s
+step 1140/1144 loss 3.7524 gn 0.19 lr 1.50e-04 21.8k tok/s
+EVAL {'step': 1144, 'tokens': 299892736, 'train_loss': 3.771333910524845, 'val_loss': 3.781340789794922, 'gn': 0.1975128948688507, 'elapsed': 13775.54138827324}
+FINAL {"val_loss": 3.804701754450798, "depth_sweep": {"1": 3.843093383312225, "2": 3.792611986398697, "3": 3.795797884464264, "4": 3.810888284444809, "5": 3.8357552111148836, "6": 3.87059965133667}, "exit": {"0.05": {"val_loss": 3.795797884464264, "avg_loops": 3.0}, "0.1": {"val_loss": 3.795797884464264, "avg_loops": 3.0}, "0.2": {"val_loss": 3.795797884464264, "avg_loops": 3.0}, "0.3": {"val_loss": 3.7957836031913756, "avg_loops": 2.999371337890625}}}
