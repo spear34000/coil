@@ -45,6 +45,8 @@ p.add_argument("--inject_init", type=float, default=0.0)
 p.add_argument("--elastic_pR", type=float, default=0.0)
 p.add_argument("--mlp_act", default="gelu", choices=["gelu", "relu2"])
 p.add_argument("--mlp_topk", type=float, default=0.0)
+p.add_argument("--opt", default="adamw", choices=["adamw", "muon"])
+p.add_argument("--muon_lr", type=float, default=0.02)
 p.add_argument("--tokens", type=float, default=1e9, help="total training tokens")
 p.add_argument("--micro_bs", type=int, default=8, help="sequences per micro-batch")
 p.add_argument("--lr", type=float, default=None)
@@ -114,10 +116,17 @@ flops_per_token = 6 * (12 * cfg["d"] ** 2 * mean_layers + VOCAB * cfg["d"])  # t
 print(f"device={dev} amp={'bf16' if bf16 else ('fp16' if use_amp else 'fp32')} params={n_params/1e6:.1f}M "
       f"non-emb={non_emb/1e6:.1f}M effective_layers={eff_layers} ~{flops_per_token/1e9:.2f} GFLOP/token", flush=True)
 
-decay = [p_ for n, p_ in model.named_parameters() if p_.dim() >= 2]
-no_decay = [p_ for n, p_ in model.named_parameters() if p_.dim() < 2]
-opt = torch.optim.AdamW([{"params": decay, "weight_decay": 0.1}, {"params": no_decay, "weight_decay": 0.0}],
-                        lr=lr_peak, betas=(0.9, 0.95), fused=(dev == "cuda"))
+if a.opt == "muon":
+    from coil.muon import Muon, split_params
+    mp, ap = split_params(model)
+    opts = [Muon(mp, lr=a.muon_lr), torch.optim.AdamW(ap, lr=lr_peak, betas=(0.9, 0.95), weight_decay=0.0, fused=(dev == "cuda"))]
+else:
+    decay = [p_ for n, p_ in model.named_parameters() if p_.dim() >= 2]
+    no_decay = [p_ for n, p_ in model.named_parameters() if p_.dim() < 2]
+    opts = [torch.optim.AdamW([{"params": decay, "weight_decay": 0.1}, {"params": no_decay, "weight_decay": 0.0}],
+                              lr=lr_peak, betas=(0.9, 0.95), fused=(dev == "cuda"))]
+for o in opts:
+    for g_ in o.param_groups: g_["base_lr"] = g_["lr"]
 fwd = torch.compile(model) if a.compile else model
 
 micro_tokens = a.micro_bs * T
@@ -128,7 +137,7 @@ print(f"tokens/step={accum*micro_tokens:,} accum={accum} steps={steps:,}", flush
 step, log_path, ckpt_path = 0, os.path.join(a.out, "log.jsonl"), os.path.join(a.out, "ckpt.pt")
 if os.path.exists(ckpt_path):
     ck = torch.load(ckpt_path, map_location=dev)
-    model.load_state_dict(ck["model"]); opt.load_state_dict(ck["opt"]); step = ck["step"]
+    model.load_state_dict(ck["model"]); [o.load_state_dict(sd) for o, sd in zip(opts, ck["opt"])]; step = ck["step"]
     rng = np.random.default_rng(a.seed + step)
     print(f"resumed from step {step}", flush=True)
 json.dump({"args": vars(a), "preset": cfg, "params": n_params, "non_emb": non_emb, "eff_layers": eff_layers,
@@ -164,7 +173,8 @@ while step < steps:
         truncated = True
         print(f"time limit reached at step {step}/{steps}", flush=True)
         break
-    for g in opt.param_groups: g["lr"] = lr_at(step)
+    for o in opts:
+        for g_ in o.param_groups: g_["lr"] = g_["base_lr"] * lr_at(step) / lr_peak
     if a.kind != "dense" and a.elastic:
         R = a.R if random.random() < a.elastic_pR else random.randint(a.Rmin, a.Rmax)
     else:
@@ -178,9 +188,11 @@ while step < steps:
             if a.kind != "dense" and a.cr > 0:
                 loss = loss + a.cr * model.aux
         scaler.scale(loss / accum).backward(); loss_acc += loss.item() / accum
-    scaler.unscale_(opt)
+    for o in opts: scaler.unscale_(o)
     gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0).item()
-    scaler.step(opt); scaler.update(); opt.zero_grad(set_to_none=True)
+    for o in opts: scaler.step(o)
+    scaler.update()
+    for o in opts: o.zero_grad(set_to_none=True)
     step += 1; tok_seen += accum * micro_tokens
     if step % 10 == 0:
         el = time.time() - t0
@@ -192,7 +204,7 @@ while step < steps:
                    gn=gn, elapsed=time.time() - t0)
         open(log_path, "a").write(json.dumps(rec) + "\n"); print("EVAL", rec, flush=True)
     if step % a.ckpt_every == 0 or step == steps:
-        torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "step": step}, ckpt_path + ".tmp")
+        torch.save({"model": model.state_dict(), "opt": [o.state_dict() for o in opts], "step": step}, ckpt_path + ".tmp")
         os.replace(ckpt_path + ".tmp", ckpt_path)
 
 # ---------------- final eval ----------------
