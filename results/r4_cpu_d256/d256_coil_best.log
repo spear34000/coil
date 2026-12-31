@@ -1,0 +1,14 @@
+d256_coil_best step 0 loss 5.6519 gn 7.87 t 4s
+d256_coil_best step 250 loss 2.1593 gn 1.83 t 689s
+d256_coil_best step 500 loss 1.8229 gn 0.58 t 1362s
+d256_coil_best step 750 loss 1.7619 gn 0.57 t 2062s
+d256_coil_best step 1000 loss 1.5916 gn 0.52 t 2772s
+d256_coil_best step 1250 loss 1.5695 gn 0.53 t 3510s
+d256_coil_best step 1500 loss 1.5316 gn 0.49 t 4204s
+d256_coil_best step 1750 loss 1.4939 gn 0.44 t 4775s
+d256_coil_best step 2000 loss 1.4712 gn 0.54 t 5311s
+d256_coil_best step 2250 loss 1.4163 gn 0.47 t 5889s
+d256_coil_best step 2500 loss 1.4113 gn 0.48 t 6443s
+d256_coil_best step 2750 loss 1.4335 gn 0.52 t 7074s
+d256_coil_best step 2999 loss 1.4183 gn 0.55 t 7512s
+RESULT d256_coil_best params 2475824 bpc 1.9885 time 7512

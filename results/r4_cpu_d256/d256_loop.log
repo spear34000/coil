@@ -1,0 +1,14 @@
+d256_loop step 0 loss 5.5859 gn 9.85 t 4s
+d256_loop step 250 loss 2.1670 gn 1.11 t 652s
+d256_loop step 500 loss 1.8700 gn 0.75 t 1298s
+d256_loop step 750 loss 1.7830 gn 0.54 t 1944s
+d256_loop step 1000 loss 1.5962 gn 0.50 t 2613s
+d256_loop step 1250 loss 1.5725 gn 0.51 t 3300s
+d256_loop step 1500 loss 1.5141 gn 0.50 t 3979s
+d256_loop step 1750 loss 1.4950 gn 0.45 t 4551s
+d256_loop step 2000 loss 1.4493 gn 0.52 t 5122s
+d256_loop step 2250 loss 1.4154 gn 0.47 t 5641s
+d256_loop step 2500 loss 1.4145 gn 0.47 t 6171s
+d256_loop step 2750 loss 1.4113 gn 0.48 t 6691s
+d256_loop step 2999 loss 1.4149 gn 0.51 t 7220s
+RESULT d256_loop params 2459392 bpc 1.985 time 7220

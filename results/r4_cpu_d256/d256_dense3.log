@@ -1,0 +1,14 @@
+d256_dense3 step 0 loss 5.6132 gn 8.11 t 2s
+d256_dense3 step 250 loss 2.1179 gn 0.86 t 338s
+d256_dense3 step 500 loss 1.8183 gn 0.74 t 672s
+d256_dense3 step 750 loss 1.7487 gn 0.65 t 1004s
+d256_dense3 step 1000 loss 1.5874 gn 0.52 t 1338s
+d256_dense3 step 1250 loss 1.5604 gn 0.54 t 1671s
+d256_dense3 step 1500 loss 1.5139 gn 0.49 t 2004s
+d256_dense3 step 1750 loss 1.4949 gn 0.45 t 2347s
+d256_dense3 step 2000 loss 1.4655 gn 0.53 t 2697s
+d256_dense3 step 2250 loss 1.4248 gn 0.45 t 3052s
+d256_dense3 step 2500 loss 1.4170 gn 0.51 t 3405s
+d256_dense3 step 2750 loss 1.4236 gn 0.51 t 3754s
+d256_dense3 step 2999 loss 1.4243 gn 0.51 t 4106s
+RESULT d256_dense3 params 2459392 bpc 2.0008 time 4106
