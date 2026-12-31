@@ -66,7 +66,7 @@
 | K1 | Kaggle 60M 비교 4종(dense8, dense12, coil_fix, coil_best), 각 6,000만 토큰 | 클라우드 | 진행 중 (버전 5) |
 | T1 | 노트북(Core Ultra 7 258V)에서 캐시 절벽 측정 | Claude Code | 대기 |
 | T2 | `train_gpu.py` 처리량 병목 찾기 및 개선 | Claude Code | 대기 |
-| T3 | 기본 루프 대비 남은 0.016 bpc 차이 줄이기 | 클라우드 | 대기 |
+| T3 | 기본 루프 대비 남은 0.016 bpc 차이 줄이기 | 클라우드 | 진행 중 (클라우드 세션 2) |
 | T4 | 캐시 상주 int4 디코드 커널로 실제 tok/s 측정 | Claude Code | 대기 |
 | T5 | Qwen3-0.6B → Coil 변환 + LoRA 증류 회복 곡선 | Claude Code | 대기 |
 | T6 | 노트북에서 Qwen4-35B-A3B 실행, tok/s·메모리 측정, 공개 벤치 일부 재현 | Claude Code | 대기 |
