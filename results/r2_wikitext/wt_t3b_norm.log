@@ -1,0 +1,14 @@
+wt_t3b_norm step 0 loss 5.6118 gn 2.66 t 1s
+wt_t3b_norm step 250 loss 2.5101 gn 0.46 t 140s
+wt_t3b_norm step 500 loss 2.3607 gn 2.17 t 280s
+wt_t3b_norm step 750 loss 2.2525 gn 1.13 t 428s
+wt_t3b_norm step 1000 loss 2.0687 gn 2.67 t 568s
+wt_t3b_norm step 1250 loss 2.0118 gn 2.67 t 710s
+wt_t3b_norm step 1500 loss 1.9040 gn 2.45 t 853s
+wt_t3b_norm step 1750 loss 1.8256 gn 2.38 t 996s
+wt_t3b_norm step 2000 loss 1.8149 gn 3.60 t 1132s
+wt_t3b_norm step 2250 loss 1.7192 gn 3.99 t 1269s
+wt_t3b_norm step 2500 loss 1.7001 gn 2.55 t 1405s
+wt_t3b_norm step 2750 loss 1.6859 gn 2.43 t 1548s
+wt_t3b_norm step 2999 loss 1.7342 gn 2.70 t 1686s
+RESULT wt_t3b_norm params 648112 bpc 2.4109 time 1686

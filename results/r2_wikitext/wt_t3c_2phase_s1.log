@@ -1,0 +1,15 @@
+wt_t3c_2phase_s1 step 0 loss 5.5647 gn 5.77 t 1s
+wt_t3c_2phase_s1 step 250 loss 2.3484 gn 0.57 t 131s
+wt_t3c_2phase_s1 step 500 loss 2.1218 gn 1.30 t 264s
+wt_t3c_2phase_s1 step 750 loss 1.9273 gn 0.99 t 396s
+wt_t3c_2phase_s1 step 1000 loss 1.7756 gn 1.00 t 526s
+wt_t3c_2phase_s1 step 1250 loss 1.7072 gn 1.51 t 658s
+wt_t3c_2phase_s1 step 1500 loss 1.6568 gn 1.07 t 795s
+wt_t3c_2phase_s1 step 1750 loss 1.6474 gn 1.19 t 926s
+wt_t3c_2phase_s1 step 2000 loss 1.5344 gn 0.98 t 1056s
+wt_t3c_2phase_s1 step 2250 loss 1.5318 gn 0.96 t 1187s
+wt_t3c_2phase_s1 phase 2 from step 2400: injection on
+wt_t3c_2phase_s1 step 2500 loss 1.5406 gn 1.14 t 1324s
+wt_t3c_2phase_s1 step 2750 loss 1.5503 gn 1.26 t 1463s
+wt_t3c_2phase_s1 step 2999 loss 1.4839 gn 1.59 t 1610s
+RESULT wt_t3c_2phase_s1 params 648112 bpc 2.159 time 1610

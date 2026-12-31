@@ -1,0 +1,14 @@
+wt_t3a_sched step 0 loss 5.6211 gn 4.79 t 1s
+wt_t3a_sched step 250 loss 2.3425 gn 0.62 t 137s
+wt_t3a_sched step 500 loss 2.0771 gn 1.87 t 275s
+wt_t3a_sched step 750 loss 1.9792 gn 2.64 t 421s
+wt_t3a_sched step 1000 loss 1.7948 gn 2.54 t 558s
+wt_t3a_sched step 1250 loss 1.7754 gn 2.97 t 696s
+wt_t3a_sched step 1500 loss 1.7192 gn 3.05 t 836s
+wt_t3a_sched step 1750 loss 1.6540 gn 2.18 t 979s
+wt_t3a_sched step 2000 loss 1.6464 gn 2.56 t 1115s
+wt_t3a_sched step 2250 loss 1.5693 gn 2.85 t 1250s
+wt_t3a_sched step 2500 loss 1.5724 gn 1.81 t 1385s
+wt_t3a_sched step 2750 loss 1.5595 gn 1.69 t 1524s
+wt_t3a_sched step 2999 loss 1.5754 gn 2.77 t 1659s
+RESULT wt_t3a_sched params 647344 bpc 2.2059 time 1659
