@@ -1,0 +1,14 @@
+wt_best_relu2_s1 step 0 loss 5.5973 gn 4.57 t 1s
+wt_best_relu2_s1 step 250 loss 2.3435 gn 0.72 t 111s
+wt_best_relu2_s1 step 500 loss 2.1240 gn 2.86 t 220s
+wt_best_relu2_s1 step 750 loss 1.8833 gn 2.68 t 330s
+wt_best_relu2_s1 step 1000 loss 1.7876 gn 1.89 t 441s
+wt_best_relu2_s1 step 1250 loss 1.6841 gn 1.57 t 551s
+wt_best_relu2_s1 step 1500 loss 1.6643 gn 2.14 t 661s
+wt_best_relu2_s1 step 1750 loss 1.6429 gn 1.28 t 765s
+wt_best_relu2_s1 step 2000 loss 1.5347 gn 1.59 t 871s
+wt_best_relu2_s1 step 2250 loss 1.5301 gn 1.49 t 980s
+wt_best_relu2_s1 step 2500 loss 1.4644 gn 1.45 t 1092s
+wt_best_relu2_s1 step 2750 loss 1.4775 gn 1.44 t 1203s
+wt_best_relu2_s1 step 2999 loss 1.4433 gn 1.43 t 1311s
+RESULT wt_best_relu2_s1 params 648112 bpc 2.1297 time 1311
