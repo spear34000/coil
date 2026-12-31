@@ -66,7 +66,8 @@ if a.device == "auto":
 else:
     dev = a.device
 if dev == "cuda":
-    bf16 = torch.cuda.is_bf16_supported()
+    # T4 (sm75) reports bf16 as supported but only emulates it: no tensor cores, no fused attention -> ~10x slower.
+    bf16 = torch.cuda.is_bf16_supported() and torch.cuda.get_device_capability()[0] >= 8
     torch.backends.cuda.matmul.allow_tf32 = True; torch.backends.cudnn.allow_tf32 = True
 elif dev == "xpu":
     bf16 = True

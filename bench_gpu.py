@@ -10,7 +10,7 @@ from coil.model import LM
 
 dev = "cuda"
 assert torch.cuda.is_available()
-bf16 = torch.cuda.is_bf16_supported()
+bf16 = torch.cuda.is_bf16_supported() and torch.cuda.get_device_capability()[0] >= 8
 dt = torch.bfloat16 if bf16 else torch.float16
 print("torch", torch.__version__, "gpu", torch.cuda.get_device_name(0), "bf16" if bf16 else "fp16", flush=True)
 print("sdp flash/mem_eff/math enabled:", torch.backends.cuda.flash_sdp_enabled(),
@@ -90,8 +90,6 @@ from torch.nn.attention import SDPBackend
 rows = []
 for args in [
     dict(name="dense8 baseline (as train_gpu)", kind="dense"),
-    dict(name="dense8 sdpa=efficient", kind="dense", sdpa=SDPBackend.EFFICIENT_ATTENTION),
-    dict(name="dense8 sdpa=math", kind="dense", sdpa=SDPBackend.MATH),
     dict(name="dense8 no float() on logits", kind="dense", float_logits=False),
     dict(name="dense8 mbs16", kind="dense", mbs=16),
     dict(name="dense8 mbs32", kind="dense", mbs=32),
