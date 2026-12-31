@@ -1,0 +1,14 @@
+wt_d3_adam_lr8e3 step 0 loss 5.5885 gn 5.18 t 0s
+wt_d3_adam_lr8e3 step 250 loss 2.5022 gn 0.26 t 59s
+wt_d3_adam_lr8e3 step 500 loss 2.4397 gn 0.15 t 131s
+wt_d3_adam_lr8e3 step 750 loss 2.3093 gn 0.22 t 195s
+wt_d3_adam_lr8e3 step 1000 loss 2.0882 gn 0.25 t 259s
+wt_d3_adam_lr8e3 step 1250 loss 1.9830 gn 0.27 t 318s
+wt_d3_adam_lr8e3 step 1500 loss 1.8890 gn 0.31 t 382s
+wt_d3_adam_lr8e3 step 1750 loss 1.8225 gn 0.56 t 441s
+wt_d3_adam_lr8e3 step 2000 loss 1.7986 gn 0.43 t 498s
+wt_d3_adam_lr8e3 step 2250 loss 1.7271 gn 0.43 t 556s
+wt_d3_adam_lr8e3 step 2500 loss 1.6804 gn 0.39 t 617s
+wt_d3_adam_lr8e3 step 2750 loss 1.6982 gn 0.59 t 676s
+wt_d3_adam_lr8e3 step 2999 loss 1.6952 gn 0.46 t 731s
+RESULT wt_d3_adam_lr8e3 params 639872 bpc 2.38 time 731

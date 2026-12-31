@@ -1,0 +1,8 @@
+wt_d3_adam_1500 step 0 loss 5.5885 gn 5.18 t 0s
+wt_d3_adam_1500 step 250 loss 2.3653 gn 0.51 t 56s
+wt_d3_adam_1500 step 500 loss 2.0584 gn 2.09 t 108s
+wt_d3_adam_1500 step 750 loss 1.9408 gn 1.76 t 156s
+wt_d3_adam_1500 step 1000 loss 1.7581 gn 2.67 t 204s
+wt_d3_adam_1500 step 1250 loss 1.7110 gn 1.90 t 252s
+wt_d3_adam_1500 step 1499 loss 1.7427 gn 1.73 t 299s
+RESULT wt_d3_adam_1500 params 639872 bpc 2.4337 time 299

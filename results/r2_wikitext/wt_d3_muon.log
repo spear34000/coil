@@ -1,0 +1,14 @@
+wt_d3_muon step 0 loss 5.5885 gn 5.18 t 0s
+wt_d3_muon step 250 loss 1.9367 gn 0.65 t 54s
+wt_d3_muon step 500 loss 1.6887 gn 0.46 t 113s
+wt_d3_muon step 750 loss 1.6469 gn 0.41 t 166s
+wt_d3_muon step 1000 loss 1.4799 gn 0.35 t 224s
+wt_d3_muon step 1250 loss 1.4744 gn 0.36 t 282s
+wt_d3_muon step 1500 loss 1.4547 gn 0.34 t 335s
+wt_d3_muon step 1750 loss 1.4361 gn 0.32 t 389s
+wt_d3_muon step 2000 loss 1.3968 gn 0.36 t 447s
+wt_d3_muon step 2250 loss 1.3746 gn 0.33 t 501s
+wt_d3_muon step 2500 loss 1.3817 gn 0.33 t 563s
+wt_d3_muon step 2750 loss 1.3943 gn 0.36 t 618s
+wt_d3_muon step 2999 loss 1.3909 gn 0.35 t 676s
+RESULT wt_d3_muon params 639872 bpc 1.9535 time 676

@@ -1,0 +1,95 @@
+[
+ {
+  "name": "get_batch mbs8",
+  "ms": 1.37
+ },
+ {
+  "name": "dense8 fp16 baseline",
+  "tok_s": 29305,
+  "fwd_ms": 57.7,
+  "loss_ms": 39.0,
+  "bwd_ms": 173.3,
+  "opt_ms": 9.6,
+  "peak_GiB": 9.02
+ },
+ {
+  "name": "dense8 compile",
+  "tok_s": 32737,
+  "fwd_ms": 55.4,
+  "loss_ms": 39.7,
+  "bwd_ms": 145.6,
+  "opt_ms": 9.6,
+  "peak_GiB": 8.75
+ },
+ {
+  "name": "dense8 mbs16",
+  "error": "OOM"
+ },
+ {
+  "name": "dense8 mbs32",
+  "error": "OOM"
+ },
+ {
+  "name": "dense8 vocab8192",
+  "tok_s": 49347,
+  "fwd_ms": 43.7,
+  "loss_ms": 4.3,
+  "bwd_ms": 112.3,
+  "opt_ms": 5.6,
+  "peak_GiB": 13.89
+ },
+ {
+  "name": "dense8 ctx256 mbs32",
+  "tok_s": 30629,
+  "fwd_ms": 57.0,
+  "loss_ms": 39.6,
+  "bwd_ms": 161.3,
+  "opt_ms": 9.6,
+  "peak_GiB": 9.01
+ },
+ {
+  "name": "dense8 vocab8192 ctx256 mbs32",
+  "tok_s": 54488,
+  "fwd_ms": 40.9,
+  "loss_ms": 4.4,
+  "bwd_ms": 99.4,
+  "opt_ms": 5.6,
+  "peak_GiB": 2.95
+ },
+ {
+  "name": "dense8 vocab8192 ctx256 mbs32 compile",
+  "tok_s": 68043,
+  "fwd_ms": 34.9,
+  "loss_ms": 4.6,
+  "bwd_ms": 75.2,
+  "opt_ms": 5.6,
+  "peak_GiB": 2.69
+ },
+ {
+  "name": "coil fp16 baseline",
+  "tok_s": 21144,
+  "fwd_ms": 90.8,
+  "loss_ms": 39.7,
+  "bwd_ms": 247.2,
+  "opt_ms": 9.7,
+  "peak_GiB": 9.86
+ },
+ {
+  "name": "coil vocab8192 ctx256 mbs32",
+  "tok_s": 34531,
+  "fwd_ms": 70.2,
+  "loss_ms": 4.5,
+  "bwd_ms": 156.9,
+  "opt_ms": 5.6,
+  "peak_GiB": 3.78
+ },
+ {
+  "name": "coil vocab8192 ctx256 mbs32 compile",
+  "tok_s": 43538,
+  "fwd_ms": 58.4,
+  "loss_ms": 4.8,
+  "bwd_ms": 119.3,
+  "opt_ms": 5.7,
+  "peak_GiB": 3.31
+ }
+]
