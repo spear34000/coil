@@ -30,6 +30,10 @@ p.add_argument("--cr", type=float, default=0.0)
 p.add_argument("--cr_rho", type=float, default=0.5)
 p.add_argument("--inject_init", type=float, default=0.0)
 p.add_argument("--elastic_pR", type=float, default=0.0, help="in elastic mode, probability of training at the target depth R instead of a random depth")
+p.add_argument("--inject_decay", type=float, default=0.65, help="--inject 3: fixed scale inject_init * inject_decay**k at loop k")
+p.add_argument("--phase2_frac", type=float, default=0.0,
+               help="two-phase: first (1-f) of steps at fixed depth R with injection and contraction reg off, "
+                    "last f with injection gate reset to inject_init, elastic and cr as configured")
 a = p.parse_args()
 
 torch.set_num_threads(a.threads)
@@ -54,23 +58,35 @@ def batch(src, bs, rng):
 
 model = LM(len(chars), d=a.d, ctx=a.ctx, kind=a.kind, n_layers=a.n_layers, R=a.R,
            Rmin=a.Rmin, Rmax=a.Rmax, kv_share=bool(a.kv_share), damp=bool(a.damp),
-           modulate=bool(a.modulate), inject=a.inject, cr=a.cr, cr_rho=a.cr_rho, inject_init=a.inject_init)
+           modulate=bool(a.modulate), inject=a.inject, cr=a.cr, cr_rho=a.cr_rho, inject_init=a.inject_init,
+           inject_decay=a.inject_decay)
 opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.1, betas=(0.9, 0.95))
 rng = np.random.default_rng(a.seed)
 warm = 100
 log = {"args": vars(a), "params": model.n_params(), "train": []}
 t0 = time.time()
+p2_start = int(round(a.steps * (1 - a.phase2_frac))) if a.phase2_frac > 0 else 0
+if p2_start > 0:
+    model.inject_on = False
 for step in range(a.steps):
+    in_phase1 = step < p2_start
+    if p2_start > 0 and step == p2_start:
+        model.inject_on = True
+        if hasattr(model, "ib"):
+            with torch.no_grad(): model.ib.fill_(a.inject_init)
+        print(f"{a.name} phase 2 from step {step}: injection on", flush=True)
     lr = a.lr * min(1, (step + 1) / warm) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / a.steps)))
     for g in opt.param_groups: g["lr"] = lr
     x, y = batch(tr, a.bs, rng)
-    if a.kind != "dense" and a.elastic:
+    if in_phase1:
+        R = a.R
+    elif a.kind != "dense" and a.elastic:
         R = a.R if random.random() < a.elastic_pR else random.randint(a.Rmin, a.Rmax)
     else:
         R = None
     logits = model(x, R=R)
     loss = F.cross_entropy(logits.view(-1, logits.size(-1)), y.view(-1))
-    if a.cr > 0:
+    if a.cr > 0 and not in_phase1:
         loss = loss + a.cr * model.aux
     opt.zero_grad(set_to_none=True); loss.backward()
     gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0).item()
@@ -116,6 +132,10 @@ else:
         res["exit"][eps] = {"bpc": b, "avg_loops": lu}
     if a.kind == "coil" and a.damp:
         res["alpha_mean_per_loop"] = torch.sigmoid(model.a).mean(-1).tolist()
+    if hasattr(model, "ib"):
+        res["inject_gate_mean_per_loop"] = model.ib.mean(-1).tolist()
+    if hasattr(model, "isched"):
+        res["inject_sched_per_loop"] = model.isched.tolist()
 
 # CPU latency: full-seq forward, batch 1 (prefill-like), 1 thread
 torch.set_num_threads(1)

@@ -88,10 +88,15 @@ class LM(nn.Module):
 
     def __init__(self, vocab, d=128, nh=4, ctx=128, kind="coil", n_layers=6,
                  n_pre=1, n_core=1, n_post=1, R=4, Rmin=2, Rmax=6, rank=8,
-                 kv_share=False, damp=True, modulate=True, inject=True, cr=0.0, cr_rho=0.5, inject_init=0.0):
+                 kv_share=False, damp=True, modulate=True, inject=True, cr=0.0, cr_rho=0.5, inject_init=0.0,
+                 inject_decay=0.65):
+        """inject: 0 none | 1 plain h+x | 2 learned per-loop/channel gate (init inject_init)
+                   3 fixed schedule h + inject_init*inject_decay**k * x (not learned)
+                   4 normalized h + g_k * RMSNorm(x), g_k learned per loop/channel (init inject_init)"""
         super().__init__()
         self.kind, self.R, self.Rmin, self.Rmax = kind, R, Rmin, Rmax
         self.kv_share, self.damp, self.inject = kv_share, damp, int(inject)
+        self.inject_on = True  # two-phase training switches injection off for phase 1
         self.cr, self.cr_rho = cr, cr_rho  # contraction regularizer
         self.aux = torch.zeros(())
         self.tok = nn.Embedding(vocab, d)
@@ -103,9 +108,12 @@ class LM(nn.Module):
             self.pre = nn.ModuleList([Block(d, nh) for _ in range(n_pre)])
             self.core = nn.ModuleList([Block(d, nh, n_loops_mod=nm, rank=rank) for _ in range(n_core)])
             self.post = nn.ModuleList([Block(d, nh) for _ in range(n_post)])
-            if kind == "coil" and inject == 2:
+            if kind == "coil" and inject in (2, 4):
                 # learned per-loop, per-channel injection gate; inject_init=0 starts as no injection, 1 as full injection
                 self.ib = nn.Parameter(torch.full((Rmax, d), float(inject_init)))
+            if kind == "coil" and inject == 3:
+                sched = [float(inject_init) * float(inject_decay) ** k for k in range(Rmax)]
+                self.register_buffer("isched", torch.tensor(sched), persistent=False)
             if kind == "coil" and damp:
                 # alpha = sigmoid(a); init a=1.0 -> alpha~0.73
                 self.a = nn.Parameter(torch.full((Rmax, d), 1.0))
@@ -121,9 +129,21 @@ class LM(nn.Module):
         elif isinstance(m, nn.Embedding):
             nn.init.normal_(m.weight, std=0.02)
 
+    @staticmethod
+    def inj_norm(x, eps=1e-6):
+        # weightless RMSNorm: the per-loop/channel gate ib already supplies the scale
+        return x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + eps)
+
     def core_step(self, h, inj, k, kvs):
-        if self.kind == "coil" and self.inject == 2:
-            x = h + self.ib[min(k, self.Rmax - 1)] * inj
+        ki = min(k, self.Rmax - 1)
+        if self.kind == "coil" and not self.inject_on:
+            x = h
+        elif self.kind == "coil" and self.inject == 2:
+            x = h + self.ib[ki] * inj
+        elif self.kind == "coil" and self.inject == 3:
+            x = h + self.isched[ki] * inj
+        elif self.kind == "coil" and self.inject == 4:
+            x = h + self.ib[ki] * self.inj_norm(inj)
         elif self.kind == "coil" and self.inject:
             x = h + inj
         else:
