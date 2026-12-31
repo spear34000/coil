@@ -29,6 +29,7 @@ p.add_argument("--val_data", default="")
 p.add_argument("--cr", type=float, default=0.0)
 p.add_argument("--cr_rho", type=float, default=0.5)
 p.add_argument("--inject_init", type=float, default=0.0)
+p.add_argument("--elastic_pR", type=float, default=0.0, help="in elastic mode, probability of training at the target depth R instead of a random depth")
 a = p.parse_args()
 
 torch.set_num_threads(a.threads)
@@ -63,7 +64,10 @@ for step in range(a.steps):
     lr = a.lr * min(1, (step + 1) / warm) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / a.steps)))
     for g in opt.param_groups: g["lr"] = lr
     x, y = batch(tr, a.bs, rng)
-    R = random.randint(a.Rmin, a.Rmax) if (a.kind != "dense" and a.elastic) else None
+    if a.kind != "dense" and a.elastic:
+        R = a.R if random.random() < a.elastic_pR else random.randint(a.Rmin, a.Rmax)
+    else:
+        R = None
     logits = model(x, R=R)
     loss = F.cross_entropy(logits.view(-1, logits.size(-1)), y.view(-1))
     if a.cr > 0:

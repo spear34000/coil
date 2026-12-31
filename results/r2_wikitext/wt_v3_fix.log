@@ -1,0 +1,14 @@
+wt_v3_fix step 0 loss 5.5440 gn 3.48 t 0s
+wt_v3_fix step 250 loss 2.3228 gn 0.72 t 101s
+wt_v3_fix step 500 loss 2.0375 gn 1.65 t 201s
+wt_v3_fix step 750 loss 1.9733 gn 3.98 t 300s
+wt_v3_fix step 1000 loss 1.7693 gn 1.76 t 402s
+wt_v3_fix step 1250 loss 1.7334 gn 1.80 t 503s
+wt_v3_fix step 1500 loss 1.6704 gn 1.72 t 602s
+wt_v3_fix step 1750 loss 1.6253 gn 1.82 t 702s
+wt_v3_fix step 2000 loss 1.6078 gn 1.70 t 801s
+wt_v3_fix step 2250 loss 1.5358 gn 1.68 t 902s
+wt_v3_fix step 2500 loss 1.5377 gn 1.41 t 1006s
+wt_v3_fix step 2750 loss 1.5426 gn 1.77 t 1107s
+wt_v3_fix step 2999 loss 1.5357 gn 2.15 t 1216s
+RESULT wt_v3_fix params 648112 bpc 2.1645 time 1216

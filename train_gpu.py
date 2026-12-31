@@ -42,6 +42,7 @@ p.add_argument("--kv_share", type=int, default=0)
 p.add_argument("--cr", type=float, default=1.0)
 p.add_argument("--cr_rho", type=float, default=0.5)
 p.add_argument("--inject_init", type=float, default=0.0)
+p.add_argument("--elastic_pR", type=float, default=0.0)
 p.add_argument("--tokens", type=float, default=1e9, help="total training tokens")
 p.add_argument("--micro_bs", type=int, default=8, help="sequences per micro-batch")
 p.add_argument("--lr", type=float, default=None)
@@ -161,7 +162,10 @@ while step < steps:
         print(f"time limit reached at step {step}/{steps}", flush=True)
         break
     for g in opt.param_groups: g["lr"] = lr_at(step)
-    R = random.randint(a.Rmin, a.Rmax) if (a.kind != "dense" and a.elastic) else None
+    if a.kind != "dense" and a.elastic:
+        R = a.R if random.random() < a.elastic_pR else random.randint(a.Rmin, a.Rmax)
+    else:
+        R = None
     loss_acc = 0.0
     for _ in range(accum):
         x, y = get_batch(train, a.micro_bs, rng)

@@ -1,0 +1,14 @@
+wt_v3_bias step 0 loss 5.6130 gn 3.44 t 1s
+wt_v3_bias step 250 loss 2.3907 gn 0.68 t 103s
+wt_v3_bias step 500 loss 2.0751 gn 1.59 t 203s
+wt_v3_bias step 750 loss 1.9915 gn 2.13 t 305s
+wt_v3_bias step 1000 loss 1.7849 gn 3.50 t 409s
+wt_v3_bias step 1250 loss 1.7610 gn 2.47 t 513s
+wt_v3_bias step 1500 loss 1.7105 gn 2.68 t 613s
+wt_v3_bias step 1750 loss 1.6545 gn 2.75 t 716s
+wt_v3_bias step 2000 loss 1.6196 gn 2.15 t 817s
+wt_v3_bias step 2250 loss 1.5537 gn 2.44 t 921s
+wt_v3_bias step 2500 loss 1.5367 gn 2.97 t 1027s
+wt_v3_bias step 2750 loss 1.5357 gn 1.76 t 1131s
+wt_v3_bias step 2999 loss 1.5570 gn 2.61 t 1243s
+RESULT wt_v3_bias params 648112 bpc 2.1654 time 1243
