@@ -81,7 +81,7 @@ python bench_cpu.py --threads 4 --dims 256,384,512,768 --out results/bench/my_la
 
 ## GPU 학습 (무료 경로)
 
-`prepare_fineweb.py`는 FineWeb-Edu를 GPT-2 토크나이저로 잘라 uint16 파일로 저장하고, `train_gpu.py`는 CUDA / Intel XPU / CPU를 자동으로 골라 bf16 또는 fp16으로 학습한다. `--out/ckpt.pt`에서 자동으로 이어서 학습하므로 Kaggle·Colab 세션이 끊겨도 된다. Kaggle용 노트북은 `notebooks/kaggle_coil.ipynb`다. GPU T4 x2에서 GPU마다 두 모델을 차례로 학습해 모두 4개를 학습한다: dense8(같은 파라미터), dense12(같은 연산량), Coil 고정 깊이·재주입 없음, Coil 최고 설정(치우친 탄력, 게이트 0.5 초기화, 수축 정규화). 모델당 5억 토큰이고, `--max_hours 4`로 12시간 세션 안에 끝나게 했다. GPU가 한 장이면 네 모델을 차례로 학습하고 상한을 2.6시간으로 줄인다.
+`prepare_fineweb.py`는 FineWeb-Edu를 GPT-2 토크나이저로 잘라 uint16 파일로 저장하고, `train_gpu.py`는 CUDA / Intel XPU / CPU를 자동으로 골라 bf16 또는 fp16으로 학습한다. `--out/ckpt.pt`에서 자동으로 이어서 학습하므로 Kaggle·Colab 세션이 끊겨도 된다. Kaggle용 노트북은 `notebooks/kaggle_coil.ipynb`다. GPU T4 x2에서 GPU마다 두 모델을 차례로 학습해 모두 4개를 학습한다: dense8(같은 파라미터), dense12(같은 연산량), Coil 고정 깊이·재주입 없음, Coil 최고 설정(치우친 탄력, 게이트 0.5 초기화, 수축 정규화). 모델당 6,000만 토큰으로 같다. Kaggle T4에서 실측한 학습 속도가 초당 4,000~6,000토큰이라 5억 토큰은 12시간에 들어가지 않았다. `--max_hours 4.5`는 안전장치다. GPU가 한 장이면 네 모델을 차례로 학습하고 상한을 2.6시간으로 줄인다.
 
 내 PC에서 명령어로 올리기 (Kaggle API 토큰은 본인 PC의 `~/.kaggle/kaggle.json` 또는 환경 변수에만 둔다):
 
