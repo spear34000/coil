@@ -1,0 +1,100 @@
+# Coil — 작업 인계 문서 (Claude Code용)
+
+이 저장소는 CPU 추론을 목표로 한 루프 트랜스포머 Coil의 연구 코드다. 이 문서는 클라우드 채팅의 Claude와 로컬의 Claude Code가 작업을 나눠 하기 위한 기준이다. 작업을 시작하기 전에 이 문서와 README의 결과 표를 읽는다.
+
+## 최종 목표와 현실적인 해석
+
+사용자의 최종 목표는 "최소한의 환경에서 광범위하게 효율적이고 똑똑한 범용 모델을 만드는 기법"이다. 처음부터 사전학습하는 방식으로는 불가능하다. SmolLM2(1.7B)는 11조 토큰에 GPU 약 25만 달러를 썼다. 그래서 이 프로젝트는 다음 순서로 접근한다.
+
+1. **지식은 물려받는다.** 공개 가중치 모델이 이미 학습에 쓴 연산을 재사용한다.
+2. **돌리는 비용을 줄인다.** Coil 방식으로 공유 블록을 캐시에 상주시키고, 깊이를 바꿀 수 있게 하고, 수렴하면 조기 종료한다.
+3. **작은 학습으로 회복한다.** 변환 후 LoRA·증류로 수천만~수억 토큰만 학습한다. 학습 없는 변환은 실패한다는 게 확인됐다(README의 변환 표).
+4. **파라미터 대신 추론 시 연산으로 능력을 더한다.** 루프 반복이나 검색 증강처럼, 모델을 키우지 않고 추론 때 연산을 더 쓰는 방식이다.
+
+이 중 2번은 소규모에서 근거가 있고, 3번은 아직 근거가 없다. 지금 가장 중요한 실험은 아래 작업 보드의 T5(작은 모델로 변환 + 회복 곡선)다.
+
+## 지금까지 확인된 것 (README 표가 원본)
+
+- 같은 파라미터에서 루프가 dense를 이긴다. WikiText 60MB 바이트 단위 0.64M 모델, 두 시드에서 기본 루프 2.135/2.133, dense 3층 2.163/2.167 bpc.
+- 현재 최고 Coil 설정은 `--kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0`이다. 두 시드에서 2.151/2.150 bpc이고, R=12에서 2.21로 버틴다. 조기 종료 ε=0.1에서 평균 3.5루프에 2.152다.
+- 학습 없는 변환(Qwen3-0.6B 층 공유 + SVD LoRA)은 perplexity를 15.6에서 3,000 이상으로 망가뜨린다.
+- CPU 캐시 효과: 공유 가중치가 L3에 들어가면 같은 연산량에서 디코드가 1.29~1.55배 빨랐다(서버 VM 실측, 노트북은 미측정).
+- Kaggle T4에서 `train_gpu.py` 처리량은 초당 4,000~6,000토큰으로, 예상의 약 10분의 1이다(원인 미확인).
+
+## 작업 규칙
+
+- 숫자는 실측만 쓴다. 추정치는 "추정"이라고 적는다. 품질 주장은 시드 2개 이상에서 확인될 때만 한다.
+- 결과 원자료(json, log)는 `results/` 아래에 커밋하고, README 결과 표를 갱신한다.
+- 새 작업은 브랜치에서 하고 `main`에 fast-forward 병합한다.
+- `data/`, `runs*/`, `*.pt`는 커밋하지 않는다. `data` 심볼릭 링크가 한 번 커밋돼 Kaggle 실행이 깨진 적이 있다.
+- 토큰이나 비밀번호는 코드·커밋·채팅에 넣지 않는다. Kaggle 실행은 GitHub Actions(`.github/workflows/kaggle.yml`)와 저장소 secret으로 한다.
+
+## 역할 분담
+
+| 누가 | 맡는 일 |
+| --- | --- |
+| 클라우드 채팅 Claude | CPU 2코어 소규모 실험(`train.py`), Kaggle 실행·결과 수집(Actions), README·연구 노트 갱신 |
+| 로컬 Claude Code | 실제 하드웨어가 필요한 일: 노트북 벤치마크, GPU/XPU 프로파일링, C++ 커널, 0.6B급 모델 변환·학습 |
+
+작업을 시작하면 아래 표의 상태를 "진행 중 (담당)"으로 바꿔 커밋하고, 끝나면 결과 커밋과 함께 "완료"로 바꾼다.
+
+## 작업 보드
+
+| ID | 작업 | 담당 | 상태 |
+| --- | --- | --- | --- |
+| K1 | Kaggle 60M 비교 4종(dense8, dense12, coil_fix, coil_best), 각 6,000만 토큰 | 클라우드 | 진행 중 (버전 5) |
+| T1 | 노트북(Core Ultra 7 258V)에서 캐시 절벽 측정 | Claude Code | 대기 |
+| T2 | `train_gpu.py` 처리량 병목 찾기 및 개선 | Claude Code | 대기 |
+| T3 | 기본 루프 대비 남은 0.016 bpc 차이 줄이기 | 클라우드 | 대기 |
+| T4 | 캐시 상주 int4 디코드 커널로 실제 tok/s 측정 | Claude Code | 대기 |
+| T5 | Qwen3-0.6B → Coil 변환 + LoRA 증류 회복 곡선 | Claude Code | 대기 |
+
+### T1. 노트북 캐시 절벽
+
+```bash
+python bench_cpu.py --threads 4 --dims 256,384,512,768,1024 --out results/bench/core_ultra_7_258v.json
+```
+
+Core Ultra 7 258V는 L3가 12MB, P코어당 L2가 2.5MB다. 고유 가중치가 약 10MB 근처에서 속도비가 꺾이는지, γ(캐시 대 DRAM 실효 대역폭 비)가 얼마인지 README의 CPU 캐시 효과 문단에 추가한다.
+
+### T2. 학습 처리량
+
+Kaggle T4에서 51.5M dense8이 초당 약 5,900토큰이다. nanoGPT급 구현이면 몇 배는 나와야 한다. 다음 순서로 확인한다.
+
+1. `torch.profiler`로 한 스텝을 찍는다.
+2. 데이터 로더를 의심한다. memmap에서 무작위로 읽은 뒤 `np.stack`과 `astype(int64)`을 한다.
+3. 손실 계산을 의심한다. 로짓을 fp32로 바꾼 뒤 cross-entropy를 하는데, 50,304 어휘에 8×1024 토큰 규모다.
+4. SDPA 커널 선택을 확인한다.
+5. `torch.compile`을 켰을 때의 효과를 잰다.
+
+목표는 같은 GPU에서 3배 이상이다. 노트북 Arc 140V(XPU)에서도 잰다.
+
+### T3. 남은 0.016 차이 (클라우드가 진행)
+
+후보는 세 가지다. 재주입 게이트를 루프별 스칼라 일정으로 고정하는 것, 재주입을 정규화된 입력으로 바꾸는 것(`h + g·RMSNorm(x_inj)`), 고정 깊이 학습 뒤 짧은 탄력 미세조정을 붙이는 것이다.
+
+### T4. 실제 디코드 속도
+
+Kern.cpp(사용자의 C++20 추론 엔진 프로젝트)와 연결할 수 있다. 같은 유효 깊이에서 dense와 Coil을 int4 GEMV로 구현하고, 공유 코어가 L2/L3에 상주하도록 스레드별 행 분할을 고정한다. 그 상태에서 배치 1 디코드 tok/s를 잰다.
+
+### T5. 변환 + 회복 곡선 (최종 목표의 핵심 실험)
+
+1. `convert/coilify.py`로 Qwen3-0.6B-Base를 바꾼다. 앞뒤 2층은 유지하고, 가운데 24층을 2개씩 공유하고, 루프별 LoRA는 랭크 64로 시작한다.
+2. 공유 가중치는 고정하거나 낮은 학습률로 둔다. LoRA와 정규화 층은 학습하고, 원본 모델의 로짓으로 KL 증류를 한다.
+3. 1천만, 3천만, 1억 토큰 지점에서 perplexity와 원본 대비 비율을 잰다. 데이터는 FineWeb-Edu와 한국어 웹 텍스트를 섞는다.
+4. 고유 파라미터 비율 대비 회복률 곡선을 README에 추가한다.
+
+이 곡선이 "작은 학습으로 큰 모델의 지식을 싼 구조로 옮길 수 있는가"에 대한 첫 직접 근거가 된다.
+
+## 주요 명령
+
+```bash
+pip install -r requirements.txt
+python prepare_data.py wiki                       # CPU 실험용 WikiText 60MB
+python train.py --name X --data data/wt_train.txt --val_data data/wt_val.txt --out runs_wt --steps 3000 [모델 옵션]
+python analyze.py results/r2_wikitext
+python decode.py --run runs_wt/X --val data/wt_val.txt --eps 0,0.1,0.2,0.3
+python prepare_fineweb.py --tokens 1e9 --out data/fwe   # GPU 실험용
+python train_gpu.py --preset 60m [모델 옵션] --data data/fwe --out runs/X
+python convert/eval_coilify.py --model Qwen/Qwen3-0.6B-Base --text data/wt_val.txt --configs "2:2:2:64:block"
+```
