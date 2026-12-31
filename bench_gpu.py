@@ -18,10 +18,10 @@ print("sdp flash/mem_eff/math enabled:", torch.backends.cuda.flash_sdp_enabled()
 V, T = 50304, 1024
 
 
-def build(kind, d=512, nh=8, vocab=V):
+def build(kind, d=512, nh=8, vocab=V, ctx=T):
     if kind == "dense":
-        return LM(vocab, d=d, nh=nh, ctx=T, kind="dense", n_layers=8).to(dev)
-    return LM(vocab, d=d, nh=nh, ctx=T, kind="coil", n_pre=2, n_core=4, n_post=2, R=2, Rmin=1, Rmax=3,
+        return LM(vocab, d=d, nh=nh, ctx=ctx, kind="dense", n_layers=8).to(dev)
+    return LM(vocab, d=d, nh=nh, ctx=ctx, kind="coil", n_pre=2, n_core=4, n_post=2, R=2, Rmin=1, Rmax=3,
               inject=2, inject_init=0.5, cr=1.0).to(dev)
 
 
@@ -29,13 +29,13 @@ def sync():
     torch.cuda.synchronize()
 
 
-def run(name, kind="dense", mbs=8, float_logits=True, compile_=False, vocab=V, sdpa=None, iters=6, phases=False):
+def run(name, kind="dense", mbs=8, float_logits=True, compile_=False, vocab=V, sdpa=None, iters=6, phases=False, ctx=T):
     torch.manual_seed(0)
-    m = build(kind, vocab=vocab)
+    m = build(kind, vocab=vocab, ctx=ctx)
     opt = torch.optim.AdamW(m.parameters(), lr=1e-4, fused=True)
     scaler = torch.amp.GradScaler("cuda", enabled=not bf16)
     fwd = torch.compile(m) if compile_ else m
-    x = torch.randint(0, vocab, (mbs, T), device=dev); y = torch.randint(0, vocab, (mbs, T), device=dev)
+    x = torch.randint(0, vocab, (mbs, ctx), device=dev); y = torch.randint(0, vocab, (mbs, ctx), device=dev)
     ctxs = []
     if sdpa is not None:
         from torch.nn.attention import sdpa_kernel
@@ -61,10 +61,10 @@ def run(name, kind="dense", mbs=8, float_logits=True, compile_=False, vocab=V, s
                 tf += t1 - t0; tl += t2 - t1; tb += t3 - t2; to += t4 - t3
     except torch.cuda.OutOfMemoryError:
         for c in ctxs: c.__exit__(None, None, None)
-        print(f"{name}: OOM", flush=True); del m, opt; torch.cuda.empty_cache(); return None
+        print(json.dumps({"name": name, "error": "OOM"}), flush=True); del m, opt; torch.cuda.empty_cache(); return None
     for c in ctxs: c.__exit__(None, None, None)
     tot = tf + tl + tb + to
-    tps = iters * mbs * T / tot
+    tps = iters * mbs * ctx / tot
     mem = torch.cuda.max_memory_allocated() / 2**30
     row = dict(name=name, tok_s=round(tps), fwd_ms=round(tf / iters * 1e3, 1), loss_ms=round(tl / iters * 1e3, 1),
                bwd_ms=round(tb / iters * 1e3, 1), opt_ms=round(to / iters * 1e3, 1), peak_GiB=round(mem, 2))
@@ -89,14 +89,17 @@ print(json.dumps({"name": "get_batch mbs8", "ms": round((time.perf_counter() - t
 from torch.nn.attention import SDPBackend
 rows = []
 for args in [
-    dict(name="dense8 baseline (as train_gpu)", kind="dense"),
-    dict(name="dense8 no float() on logits", kind="dense", float_logits=False),
+    dict(name="dense8 fp16 baseline", kind="dense"),
+    dict(name="dense8 compile", kind="dense", compile_=True),
     dict(name="dense8 mbs16", kind="dense", mbs=16),
     dict(name="dense8 mbs32", kind="dense", mbs=32),
-    dict(name="dense8 vocab 8192", kind="dense", vocab=8192),
-    dict(name="dense8 compile", kind="dense", compile_=True),
-    dict(name="coil baseline (as train_gpu)", kind="coil"),
-    dict(name="coil mbs16", kind="coil", mbs=16),
+    dict(name="dense8 vocab8192", kind="dense", vocab=8192),
+    dict(name="dense8 ctx256 mbs32", kind="dense", ctx=256, mbs=32),
+    dict(name="dense8 vocab8192 ctx256 mbs32", kind="dense", vocab=8192, ctx=256, mbs=32),
+    dict(name="dense8 vocab8192 ctx256 mbs32 compile", kind="dense", vocab=8192, ctx=256, mbs=32, compile_=True),
+    dict(name="coil fp16 baseline", kind="coil"),
+    dict(name="coil vocab8192 ctx256 mbs32", kind="coil", vocab=8192, ctx=256, mbs=32),
+    dict(name="coil vocab8192 ctx256 mbs32 compile", kind="coil", vocab=8192, ctx=256, mbs=32, compile_=True),
 ]:
     try:
         rows.append(run(**args))

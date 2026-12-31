@@ -31,6 +31,8 @@ p.add_argument("--cr_rho", type=float, default=0.5)
 p.add_argument("--inject_init", type=float, default=0.0)
 p.add_argument("--mlp_act", default="gelu", choices=["gelu", "relu2"])
 p.add_argument("--mlp_topk", type=float, default=0.0)
+p.add_argument("--opt", default="adamw", choices=["adamw", "muon"])
+p.add_argument("--muon_lr", type=float, default=0.02)
 p.add_argument("--elastic_pR", type=float, default=0.0, help="in elastic mode, probability of training at the target depth R instead of a random depth")
 p.add_argument("--inject_decay", type=float, default=0.65, help="--inject 3: fixed scale inject_init * inject_decay**k at loop k")
 p.add_argument("--phase2_frac", type=float, default=0.0,
@@ -62,7 +64,14 @@ model = LM(len(chars), d=a.d, ctx=a.ctx, kind=a.kind, n_layers=a.n_layers, R=a.R
            Rmin=a.Rmin, Rmax=a.Rmax, kv_share=bool(a.kv_share), damp=bool(a.damp),
            modulate=bool(a.modulate), inject=a.inject, cr=a.cr, cr_rho=a.cr_rho, inject_init=a.inject_init,
            inject_decay=a.inject_decay, mlp_act=a.mlp_act, mlp_topk=a.mlp_topk)
-opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.1, betas=(0.9, 0.95))
+if a.opt == "muon":
+    from coil.muon import Muon, split_params
+    mp, ap = split_params(model)
+    opts = [Muon(mp, lr=a.muon_lr), torch.optim.AdamW(ap, lr=a.lr, weight_decay=0.0, betas=(0.9, 0.95))]
+else:
+    opts = [torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.1, betas=(0.9, 0.95))]
+for o in opts:
+    for g in o.param_groups: g["base_lr"] = g["lr"]
 rng = np.random.default_rng(a.seed)
 warm = 100
 log = {"args": vars(a), "params": model.n_params(), "train": []}
@@ -78,7 +87,8 @@ for step in range(a.steps):
             with torch.no_grad(): model.ib.fill_(a.inject_init)
         print(f"{a.name} phase 2 from step {step}: injection on", flush=True)
     lr = a.lr * min(1, (step + 1) / warm) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / a.steps)))
-    for g in opt.param_groups: g["lr"] = lr
+    for o in opts:
+        for g in o.param_groups: g["lr"] = g["base_lr"] * lr / a.lr
     x, y = batch(tr, a.bs, rng)
     if in_phase1:
         R = a.R
@@ -90,9 +100,10 @@ for step in range(a.steps):
     loss = F.cross_entropy(logits.view(-1, logits.size(-1)), y.view(-1))
     if a.cr > 0 and not in_phase1:
         loss = loss + a.cr * model.aux
-    opt.zero_grad(set_to_none=True); loss.backward()
+    for o in opts: o.zero_grad(set_to_none=True)
+    loss.backward()
     gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0).item()
-    opt.step()
+    for o in opts: o.step()
     if step % 250 == 0 or step == a.steps - 1:
         log["train"].append((step, loss.item(), gn, time.time() - t0))
         print(f"{a.name} step {step} loss {loss.item():.4f} gn {gn:.2f} t {time.time()-t0:.0f}s", flush=True)
