@@ -53,8 +53,11 @@ class Attention(nn.Module):
 class Block(nn.Module):
     """Pre-norm block. Optional per-loop modulation (gains + shared-basis low-rank delta on MLP up)."""
 
-    def __init__(self, d, nh, ffn_mult=4, n_loops_mod=0, rank=8):
+    def __init__(self, d, nh, ffn_mult=4, n_loops_mod=0, rank=8, act="gelu", topk=0.0):
         super().__init__()
+        # brain-inspired sparse firing: act="relu2" gives naturally sparse units; topk>0 keeps only the
+        # strongest fraction of MLP units per token (k-winners-take-all, i.e. lateral inhibition)
+        self.act, self.topk, self.last_active = act, topk, None
         self.n1, self.n2 = RMSNorm(d), RMSNorm(d)
         self.attn = Attention(d, nh)
         self.up = nn.Linear(d, ffn_mult * d, bias=False)
@@ -79,7 +82,14 @@ class Block(nn.Module):
         u = self.up(h)
         if self.n_loops_mod:
             u = u + ((h @ self.V.t()) * self.s[ki]) @ self.U.t()
-        x = x + self.down(F.gelu(u))
+        a = F.relu(u).square() if self.act == "relu2" else F.gelu(u)
+        if self.topk > 0:
+            k = max(1, int(self.topk * a.shape[-1]))
+            thr = a.abs().topk(k, dim=-1).values[..., -1:]
+            a = a * (a.abs() >= thr)
+        if not self.training:
+            self.last_active = (a != 0).float().mean().item()
+        x = x + self.down(a)
         return x, kv_out
 
 
@@ -89,7 +99,7 @@ class LM(nn.Module):
     def __init__(self, vocab, d=128, nh=4, ctx=128, kind="coil", n_layers=6,
                  n_pre=1, n_core=1, n_post=1, R=4, Rmin=2, Rmax=6, rank=8,
                  kv_share=False, damp=True, modulate=True, inject=True, cr=0.0, cr_rho=0.5, inject_init=0.0,
-                 inject_decay=0.65):
+                 inject_decay=0.65, mlp_act="gelu", mlp_topk=0.0):
         """inject: 0 none | 1 plain h+x | 2 learned per-loop/channel gate (init inject_init)
                    3 fixed schedule h + inject_init*inject_decay**k * x (not learned)
                    4 normalized h + g_k * RMSNorm(x), g_k learned per loop/channel (init inject_init)"""
@@ -102,12 +112,12 @@ class LM(nn.Module):
         self.tok = nn.Embedding(vocab, d)
         self.pos = nn.Embedding(ctx, d)
         if kind == "dense":
-            self.layers = nn.ModuleList([Block(d, nh) for _ in range(n_layers)])
+            self.layers = nn.ModuleList([Block(d, nh, act=mlp_act, topk=mlp_topk) for _ in range(n_layers)])
         else:
             nm = Rmax if (kind == "coil" and modulate) else 0
-            self.pre = nn.ModuleList([Block(d, nh) for _ in range(n_pre)])
-            self.core = nn.ModuleList([Block(d, nh, n_loops_mod=nm, rank=rank) for _ in range(n_core)])
-            self.post = nn.ModuleList([Block(d, nh) for _ in range(n_post)])
+            self.pre = nn.ModuleList([Block(d, nh, act=mlp_act, topk=mlp_topk) for _ in range(n_pre)])
+            self.core = nn.ModuleList([Block(d, nh, n_loops_mod=nm, rank=rank, act=mlp_act, topk=mlp_topk) for _ in range(n_core)])
+            self.post = nn.ModuleList([Block(d, nh, act=mlp_act, topk=mlp_topk) for _ in range(n_post)])
             if kind == "coil" and inject in (2, 4):
                 # learned per-loop, per-channel injection gate; inject_init=0 starts as no injection, 1 as full injection
                 self.ib = nn.Parameter(torch.full((Rmax, d), float(inject_init)))

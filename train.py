@@ -29,6 +29,8 @@ p.add_argument("--val_data", default="")
 p.add_argument("--cr", type=float, default=0.0)
 p.add_argument("--cr_rho", type=float, default=0.5)
 p.add_argument("--inject_init", type=float, default=0.0)
+p.add_argument("--mlp_act", default="gelu", choices=["gelu", "relu2"])
+p.add_argument("--mlp_topk", type=float, default=0.0)
 p.add_argument("--elastic_pR", type=float, default=0.0, help="in elastic mode, probability of training at the target depth R instead of a random depth")
 p.add_argument("--inject_decay", type=float, default=0.65, help="--inject 3: fixed scale inject_init * inject_decay**k at loop k")
 p.add_argument("--phase2_frac", type=float, default=0.0,
@@ -59,7 +61,7 @@ def batch(src, bs, rng):
 model = LM(len(chars), d=a.d, ctx=a.ctx, kind=a.kind, n_layers=a.n_layers, R=a.R,
            Rmin=a.Rmin, Rmax=a.Rmax, kv_share=bool(a.kv_share), damp=bool(a.damp),
            modulate=bool(a.modulate), inject=a.inject, cr=a.cr, cr_rho=a.cr_rho, inject_init=a.inject_init,
-           inject_decay=a.inject_decay)
+           inject_decay=a.inject_decay, mlp_act=a.mlp_act, mlp_topk=a.mlp_topk)
 opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.1, betas=(0.9, 0.95))
 rng = np.random.default_rng(a.seed)
 warm = 100
@@ -143,6 +145,8 @@ x1 = EV[0][0][:1]
 with torch.no_grad():
     for _ in range(3): model(x1)
     t = time.time(); [model(x1) for _ in range(20)]; lat = (time.time() - t) / 20
+act = [b.last_active for b in model.modules() if getattr(b, "last_active", None) is not None]
+res["mlp_active_frac"] = float(np.mean(act)) if act else None
 log.update(res=res, train_time=train_time, fwd_ms_b1=lat * 1000)
 os.makedirs(a.out, exist_ok=True)
 json.dump(log, open(f"{a.out}/{a.name}.json", "w"), indent=1)
