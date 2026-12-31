@@ -81,6 +81,7 @@
 | --- | --- | --- | --- |
 | K1 | Kaggle 60M 비교 4종(dense8, dense12, coil_fix, coil_best), 각 6,000만 토큰 | 클라우드 | 완료: dense8 5.743이 최저, 학습이 너무 짧아 판단 보류 |
 | K2 | Kaggle dense8 vs Coil 최고 설정, ReLU², 각 3억 토큰 | 클라우드 | 완료: dense8 4.028, Coil 4.123. 같은 파라미터에서 dense 우위 |
+| K5 | Kaggle dense12(같은 연산) + Coil seed 1, Muon + GELU, 각 3억 토큰 | 클라우드 | 진행 중 |
 | K4 | Kaggle dense8 vs Coil 최고 설정, Muon + GELU, 각 3억 토큰 | 클라우드 | 완료: Coil 3.805, dense8 3.827. 같은 파라미터에서 Coil 우위(단일 시드, 연산 1.33배) |
 | K3 | Kaggle CPU 세션 d=256 비교(dense3, dense6, 루프, Coil 최고) | 클라우드 | 완료: Coil 1.989, 루프 1.985, dense3 2.001. 폭이 커지자 Coil-루프 차이가 0.004로 축소 |
 | T1 | 노트북(Core Ultra 7 258V)에서 캐시 절벽 측정 | Claude Code | 대기 |
