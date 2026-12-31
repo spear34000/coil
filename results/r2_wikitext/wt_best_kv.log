@@ -1,0 +1,14 @@
+wt_best_kv step 0 loss 5.6488 gn 4.20 t 1s
+wt_best_kv step 250 loss 2.3806 gn 0.62 t 101s
+wt_best_kv step 500 loss 2.0717 gn 2.45 t 199s
+wt_best_kv step 750 loss 1.9966 gn 2.76 t 303s
+wt_best_kv step 1000 loss 1.7808 gn 2.48 t 404s
+wt_best_kv step 1250 loss 1.7892 gn 4.13 t 512s
+wt_best_kv step 1500 loss 1.6862 gn 2.01 t 626s
+wt_best_kv step 1750 loss 1.6497 gn 2.16 t 762s
+wt_best_kv step 2000 loss 1.6288 gn 2.57 t 890s
+wt_best_kv step 2250 loss 1.5582 gn 2.33 t 1003s
+wt_best_kv step 2500 loss 1.5541 gn 1.96 t 1110s
+wt_best_kv step 2750 loss 1.5529 gn 2.58 t 1217s
+wt_best_kv step 2999 loss 1.5743 gn 2.32 t 1325s
+RESULT wt_best_kv params 648112 bpc 2.1943 time 1325
