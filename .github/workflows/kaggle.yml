@@ -35,7 +35,7 @@ jobs:
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
       KAGGLE_USERNAME: ${{ vars.KAGGLE_USERNAME }}
       KERNEL: ${{ vars.KAGGLE_USERNAME }}/${{ inputs.slug || 'coil-vs-dense' }}
-      KDIR: ${{ inputs.dir || (inputs.slug == 'coil-gpu-profile' && 'notebooks/profile' || 'notebooks') }}
+      KDIR: ${{ inputs.dir || (inputs.slug == 'coil-gpu-profile' && 'notebooks/profile' || (inputs.slug == 'coil-cpu' && 'notebooks/cpu' || 'notebooks')) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -51,7 +51,7 @@ jobs:
         run: |
           sed -i "s#\"id\": \"[^\"]*\"#\"id\": \"${KERNEL}\"#" "$KDIR/kernel-metadata.json"
           grep '"id"' "$KDIR/kernel-metadata.json"
-          kaggle kernels push -p "$KDIR" --accelerator "${{ inputs.accelerator }}"
+          if [ -n "${{ inputs.accelerator }}" ]; then kaggle kernels push -p "$KDIR" --accelerator "${{ inputs.accelerator }}"; else kaggle kernels push -p "$KDIR"; fi
           kaggle kernels status "$KERNEL"
       - name: status
         if: inputs.action == 'status'

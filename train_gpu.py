@@ -172,7 +172,7 @@ while step < steps:
         x, y = get_batch(train, a.micro_bs, rng)
         with ctx_amp:
             lg = fwd(x, R=R) if a.kind != "dense" else fwd(x)
-            loss = F.cross_entropy(lg.float().view(-1, lg.size(-1)), y.view(-1))
+            loss = F.cross_entropy(lg.view(-1, lg.size(-1)), y.view(-1))
             if a.kind != "dense" and a.cr > 0:
                 loss = loss + a.cr * model.aux
         scaler.scale(loss / accum).backward(); loss_acc += loss.item() / accum
