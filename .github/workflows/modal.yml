@@ -9,7 +9,7 @@ on:
         required: true
         default: "python bench_gpu.py"
       gpu:
-        description: "Modal GPU type (T4, L4, A10G, A100, H100)"
+        description: "Modal GPU type (T4, L4, A10G, A100, H100) or cpu for no GPU"
         required: true
         default: T4
       timeout_h:
