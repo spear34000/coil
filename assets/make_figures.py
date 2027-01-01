@@ -81,7 +81,9 @@ def architecture(t):
 
 
 # ---------------------------------------------------------------- line chart
-def line_chart(t, series, xr, yr, xticks, yticks, xfmt, xlabel, ylabel, ref=None, W=720, H=380, show_val=True):
+def line_chart(t, series, xr, yr, xticks, yticks, xfmt, xlabel, ylabel, ref=None, W=720, H=380, show_val=True,
+               clip=False):
+    """clip=True: lines leaving the y-range are cut at the plot edge; their end label sits at the edge."""
     L, R, T, B = 64, 150, 24, 52
     pw, ph = W - L - R, H - T - B
     sx = lambda x: L + (x - xr[0]) / (xr[1] - xr[0]) * pw
@@ -102,15 +104,22 @@ def line_chart(t, series, xr, yr, xticks, yticks, xfmt, xlabel, ylabel, ref=None
                  f'stroke-width="1.5" stroke-dasharray="5 5"/>')
         b.append(text(L + pw + 10, sy(rv) + 4, rl, t["muted"], 12.5))
     labels = []
+    if clip:
+        b.append(f'<defs><clipPath id="plot"><rect x="{L - 6}" y="{T - 6}" width="{pw + 12}" height="{ph + 12}"/></clipPath></defs>')
     for name, color, pts, dash in series:
         pts = [(x, y) for x, y in pts if xr[0] <= x <= xr[1]]
         d = " ".join(f"{'M' if i == 0 else 'L'}{sx(x):.1f},{sy(y):.1f}" for i, (x, y) in enumerate(pts))
         da = ' stroke-dasharray="6 4"' if dash else ""
+        cp = ' clip-path="url(#plot)"' if clip else ""
+        if clip:
+            b.append(f'<g{cp}>')
         b.append(f'<path d="{d}" fill="none" stroke="{t[color]}" stroke-width="2.25" stroke-linejoin="round" '
                  f'stroke-linecap="round"{da}/>')
         for x, y in pts:
             b.append(f'<circle cx="{sx(x):.1f}" cy="{sy(y):.1f}" r="3.5" fill="{t[color]}"/>')
-        labels.append([sy(pts[-1][1]), name, color, pts[-1][1]])
+        if clip:
+            b.append('</g>')
+        labels.append([min(max(sy(pts[-1][1]), T), T + ph), name, color, pts[-1][1]])
     labels.sort()
     for i in range(1, len(labels)):  # keep end labels 18px apart
         labels[i][0] = max(labels[i][0], labels[i - 1][0] + 18)
@@ -146,8 +155,27 @@ def depth_flex(t):
                       ref=(d3v, f"dense 3층 {d3v:.3f}"))
 
 
+def arena_depth(t):
+    """r8 arena: mean bpc over seeds at each inference depth R (MoR: R = max recursions, router picks fewer)."""
+    import glob
+    def mean_sweep(prefix):
+        runs = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(ROOT, "results/r8_arena", prefix + "_s*.json")))]
+        Rs = [1, 2, 3, 4, 5, 6, 8, 12]
+        return [(R, sum(r["res"]["depth_sweep"][str(R)]["bpc"] for r in runs) / len(runs)) for R in Rs]
+    d3 = [json.load(open(f))["res"]["bpc"] for f in sorted(glob.glob(os.path.join(ROOT, "results/r8_arena/dense3_s*.json")))]
+    d3v = sum(d3) / len(d3)
+    s = [("Coil+", "s1", mean_sweep(ARENA_COIL), False), ("RRT", "s2", mean_sweep("rrt"), False),
+         ("Ouro", "s3", mean_sweep("ouro"), False), ("MoR", "s4", mean_sweep("mor"), False)]
+    return line_chart(t, s, (1, 12), (1.93, 2.30), [1, 2, 3, 4, 6, 8, 12], [1.95, 2.05, 2.15, 2.25],
+                      lambda v: f"R={v:.0f}", "추론 시 루프 수 (모두 R=4 근처로 학습, 2시드 평균)", "검증 bpc",
+                      ref=(d3v, f"dense 3층 {d3v:.3f}"), clip=True)
+
+
+ARENA_COIL = "coil_plus2"
+
 if __name__ == "__main__":
-    for name, fn in [("architecture", architecture), ("gpu_curves", gpu_curves), ("depth_flex", depth_flex)]:
+    for name, fn in [("architecture", architecture), ("gpu_curves", gpu_curves), ("depth_flex", depth_flex),
+                     ("arena_depth", arena_depth)]:
         for th, t in THEMES.items():
             p = os.path.join(HERE, f"{name}-{th}.svg")
             open(p, "w").write(fn(t))

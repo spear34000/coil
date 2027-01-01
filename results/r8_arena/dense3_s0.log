@@ -1,0 +1,14 @@
+dense3_s0 step 0 loss 5.5885 gn 5.18 t 0s
+dense3_s0 step 250 loss 1.9367 gn 0.65 t 51s
+dense3_s0 step 500 loss 1.6887 gn 0.46 t 100s
+dense3_s0 step 750 loss 1.6469 gn 0.41 t 150s
+dense3_s0 step 1000 loss 1.4799 gn 0.35 t 200s
+dense3_s0 step 1250 loss 1.4744 gn 0.36 t 249s
+dense3_s0 step 1500 loss 1.4547 gn 0.34 t 296s
+dense3_s0 step 1750 loss 1.4361 gn 0.32 t 342s
+dense3_s0 step 2000 loss 1.3968 gn 0.36 t 388s
+dense3_s0 step 2250 loss 1.3746 gn 0.33 t 436s
+dense3_s0 step 2500 loss 1.3817 gn 0.33 t 484s
+dense3_s0 step 2750 loss 1.3943 gn 0.36 t 529s
+dense3_s0 step 2999 loss 1.3909 gn 0.35 t 576s
+RESULT dense3_s0 params 639872 bpc 1.9535 time 576

@@ -21,6 +21,7 @@
 
 ## 한눈에 보기
 
+- **경쟁 루프 구조 아레나 (CPU, 2시드)**: RRT, Ouro, MoR, Huginn을 같은 코드베이스로 재구현해 비교했다. RRT의 루프별 LoRA와 Ouro의 루프별 손실을 흡수한 **Coil+** 가 파라미터가 비슷한 모델(64만~67만) 중 평균 **1.944 bpc**로 가장 좋았다. 학습 깊이에서는 RRT(1.948)와 시드 오차 안에서 같다. 그러나 루프 수를 바꾸면 RRT는 R=12에서 4.26으로 무너지고, Coil+는 2.03을 유지한다. 학습 연산이 같은 dense 6층(파라미터 1.8배)에는 0.043 진다.
 - **캐시 절벽**: 연산량이 같아도 고유 가중치가 L3 캐시에 들어가면 배치 1 디코드가 **1.29~1.55배** 빨랐다(서버 VM 실측).
 - **깊이 유연성**: 학습한 루프 수를 벗어나도 품질이 유지된다. 루프 12회에서 기본 루프는 2.451 bpc로 무너지고 Coil은 2.041을 유지했다.
 - **조기 종료**: 라우터 학습 없이 토큰별 수렴 기준만으로 평균 루프를 6회에서 3회로 줄였다. CPU 디코드는 **1.75배** 빨라졌고 품질 손실은 없었다.
@@ -30,6 +31,49 @@
 > 연구 프로토타입이다. 모든 숫자는 실측이고, 단일 시드 결과는 그렇다고 적었다. 노트북 실측과 1B 규모 학습은 아직 없다.
 
 ## 주요 결과
+
+### 경쟁 루프 구조와 비교 (아레나, CPU)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/arena_depth-dark.svg">
+  <img src="assets/arena_depth-light.svg" alt="추론 시 루프 수에 따른 검증 bpc, 2시드 평균: Coil+는 R=1~12에서 1.944~2.026, RRT는 R=12에서 4.257, Ouro 2.329, MoR 2.153" width="720">
+</picture>
+
+최근 루프 트랜스포머 4종을 논문대로 같은 코드베이스에 재구현했다(`--kind rrt|huginn|mor|ouro`). 조건은 모두 같다: Prelude 1층 + 공유 Core 1층 × R + Coda 1층, d=128, WikiText-103 바이트 단위, Muon, 3,000스텝, 시드 0과 1. 측정은 이 세션의 4코어 Xeon VM이다. 선은 2시드 평균이다. MoR의 x축은 허용한 최대 재귀 수이고, 실제로는 라우터가 더 적게 돈다.
+
+| 모델 | 파라미터 | bpc (시드 0 / 1) | 평균 | R=1 | R=2 | R=12 | 조기 종료 (bpc @ 평균 루프) | 지연 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Coil+** (LoRA r=2 + 심층 감독) | 672,688 | 1.948 / 1.940 | **1.944** | 2.010 | 1.953 | **2.026** | 1.948 / 1.940 @ 3.0 | 6.2 |
+| RRT (루프별 LoRA r=4) | 672,640 | 1.942 / 1.954 | 1.948 | 3.332 | 2.535 | 4.257 | 실패 (2.056 / 2.163 @ 3.1) | 5.7 |
+| Coil (이전 최고 설정) | 648,112 | 1.949 / 1.950 | 1.950 | 2.241 | 1.987 | 2.064 | 1.954 / 1.955 @ 3.0 | 5.4 |
+| 기본 루프 | 639,872 | 1.954 / 1.948 | 1.951 | 3.259 | 2.467 | 4.022 | 실패 (2.195 / 2.111 @ 3.8) | 4.9 |
+| Ouro (루프별 종료 게이트) | 640,001 | 1.956 / 1.953 | 1.955 | **1.995** | 1.953 | 2.329 | 1.952 / 1.948 @ 2.9 | 5.0 |
+| dense 3층 (같은 파라미터) | 639,872 | 1.954 / 1.957 | 1.955 | — | — | — | — | 2.5 |
+| MoR (라우터가 토큰별 재귀 결정) | 640,388 | 1.963 / 1.957 | 1.960 | 2.403 | 2.043 | 2.153 | 라우터 2.45 / 2.49루프 | 5.4 |
+| Huginn (무작위 초기 상태·깊이) | 672,640 | 2.004 / 2.017 | 2.011 | 2.048 | 2.014 | 2.011 | 2.005 / 2.017 @ 2.9 | 5.4 |
+| dense 6층 (같은 연산) | 1,230,464 | 1.900 / 1.902 | **1.901** | — | — | — | — | 4.8 |
+
+- **같은 파라미터**: Coil+가 평균으로 가장 좋다. Ouro, MoR, Huginn, dense 3층, 기본 루프는 두 시드 모두 이겼다. RRT와는 시드마다 승패가 갈려(1.948 대 1.942, 1.940 대 1.954) 학습 깊이에서는 동률로 본다.
+- **깊이 강건성**: RRT와 기본 루프는 학습한 R=4를 벗어나면 무너진다. Ouro는 R=1에서 가장 좋지만(1.995, Coil+ 2.010) R=6부터 나빠진다. Coil+는 R=2~6 전 구간에서 1.944~1.953이다.
+- **조기 종료**: Coil+는 평균 3.0루프에서 손실 없이 멈춘다. 같은 루프 수 근처의 Ouro(2.9루프 1.952 / 1.948)보다 두 시드 모두 좋다. 2루프 근처에서는 둘이 같다(Coil+ ε=0.3에서 1.956 / 1.949).
+- **같은 학습 연산**: dense 6층이 1.901로 모든 루프 구조를 0.043 이상 이긴다. 파라미터가 1.8배다. 이 규모에서 루프의 이득은 "같은 메모리"에만 있다.
+- **지연(참고)**: 배치 1, 128토큰 전체 순전파, 1스레드, R=4 고정 실측. 모델이 모두 L2 캐시에 들어가는 크기라 캐시 상주 이득은 나타나지 않는다. 조기 종료의 절감도 이 측정에는 반영되지 않는다(전체 시퀀스를 계산한 뒤 마스킹). Coil+는 LoRA와 게이트 때문에 기본 루프보다 약 27% 느리다.
+- Muon 분리 수정: 루프별 게인·게이트 벡터(`g1`, `g2`, `s`, `ib`, `a`)가 Muon으로 직교화되던 것을 AdamW로 옮겼다. 영향은 측정되지 않았다(시드 0에서 1.950 → 1.949). 예전 동작은 `--muon_legacy 1`이다.
+
+<details>
+<summary><b>Coil 흡수 실험 (2시드)</b></summary>
+
+| 변형 | 파라미터 | bpc (시드 0 / 1) | 평균 | R=1 | R=2 | R=12 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Coil | 648,112 | 1.949 / 1.950 | 1.950 | 2.241 | 1.987 | 2.064 |
+| + 심층 감독 0.3 (`--deep_sup 0.3`) | 648,112 | 1.949 / 1.951 | 1.950 | 2.024 | 1.961 | 2.050 |
+| + 루프별 LoRA r=4 (`--coil_lora 1`) | 697,264 | 1.944 / 1.948 | 1.946 | 2.240 | 1.978 | 2.028 |
+| + 둘 다, r=4 | 697,264 | 1.945 / 1.950 | 1.948 | 2.015 | 1.957 | 2.003 |
+| + 둘 다, r=2 (**Coil+**) | 672,688 | 1.948 / 1.940 | 1.944 | 2.010 | 1.953 | 2.026 |
+
+심층 감독은 학습 깊이의 품질은 그대로 두고 얕은 깊이를 크게 고친다(R=1 2.241 → 2.024). 루프별 LoRA는 학습 깊이 품질을 0.004 올린다. 둘을 합치면 얕은 깊이와 깊은 깊이가 모두 좋아지고, 학습 깊이 품질의 차이(r=4 1.948, r=2 1.944)는 시드 오차 안이다. 원자료는 `results/r8_arena/`에 있다.
+
+</details>
 
 ### 루프 수를 바꿔도 버틴다
 
@@ -66,7 +110,8 @@ pip install -r requirements.txt --index-url https://download.pytorch.org/whl/cpu
 
 # CPU 소규모 실험 (2코어 VM 기준 모델당 12~25분)
 python prepare_data.py wiki
-python train.py --name coil --kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0 \
+python train.py --name coil_plus --kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0 \
+  --deep_sup 0.3 --coil_lora 1 --lora_rank 2 --opt muon \
   --data data/wt_train.txt --val_data data/wt_val.txt --out runs_wt --steps 3000
 python decode.py --run runs_wt/coil --val data/wt_val.txt --eps 0,0.1,0.2,0.3
 
@@ -88,6 +133,8 @@ GPU 학습은 [`notebooks/kaggle_coil.ipynb`](notebooks/kaggle_coil.ipynb)를 Ka
 | 수축 정규화 | `max(0, δ_{k+1} − ρ·sg(δ_k))` 페널티로 루프 간 변화량 비 q ≤ ρ 유도 | `--cr --cr_rho` |
 | 수렴 조기 종료 | 토큰별 `δ_k < ε`이면 루프 중단, 라우터 학습 없음 | `decode.py --eps` |
 | 첫 루프 KV 공유 | 2회차 이후 루프가 1회차 K, V 재사용 | `--kv_share` |
+| 루프별 LoRA (RRT에서 흡수) | Core의 모든 선형층에 루프마다 다른 저랭크 보정 `B_k A_k x`, B는 0으로 시작 | `--coil_lora 1 --lora_rank r` |
+| 심층 감독 (Ouro에서 흡수) | 마지막 루프 외의 각 루프 출력도 Coda + head에 통과시켜 교차 엔트로피 평균을 가중치 w로 더함 | `--deep_sup w` |
 
 ## 상세 결과
 
@@ -282,6 +329,11 @@ python analyze.py runs_wt
 
 python decode.py --run runs_wt/wt_coil_cr --val data/wt_val.txt --eps 0,0.1,0.2,0.3
 
+# 경쟁 구조 아레나 (4개씩 병렬, 모델당 1스레드)
+./arena.sh coil_plus2_s0 rrt_s0 ouro_s0 mor_s0 huginn_s0 dense3_s0 dense6_s0 loop_s0
+python analyze_arena.py runs_arena
+python arena_bench.py runs_arena --out results/r8_arena/latency.json   # 학습이 끝난 뒤 CPU가 비었을 때
+
 # 내 CPU의 캐시 절벽 (Core Ultra 7 258V는 L3 12MB라 폭을 작게)
 python bench_cpu.py --threads 4 --dims 256,384,512,768 --out results/bench/my_laptop.json
 ```
@@ -344,12 +396,15 @@ python train_gpu.py --preset 1b --kind coil --n_pre 2 --n_core 5 --n_post 2 --R 
 ## 저장소 구성
 
 ```
-coil/model.py        dense / 기본 루프 / Coil을 한 클래스로
+coil/model.py        dense / 기본 루프 / Coil / 경쟁 구조(RRT, Huginn, MoR, Ouro)를 한 클래스로
 coil/muon.py         Muon 옵티마이저 (Newton-Schulz 직교화)
 train.py             CPU 학습 + 평가 (깊이 스윕, 조기 종료)
 train_gpu.py         GPU 사전학습 (CUDA / XPU / CPU, 재개 가능)
 prepare_fineweb.py   FineWeb-Edu → GPT-2 토큰 uint16 파일
 decode.py            KV 캐시 토큰 단위 디코더, 조기 종료 지원
+arena.sh             경쟁 구조 아레나 실행 (설정 이름_s시드, 4개 병렬)
+analyze_arena.py     아레나 결과 표 (시드 평균, 깊이 스윕, 조기 종료)
+arena_bench.py       아레나 모델의 배치 1 CPU 지연
 bench_cpu.py         배치 1 디코드 캐시 절벽 벤치마크
 bench_sparse.py      희소 MLP 하향 투영 CPU 벤치마크
 bench_gpu.py         GPU 처리량 벤치마크
@@ -362,7 +417,7 @@ CLAUDE.md            작업 보드와 인계 문서
 
 ## 참고 연구
 
-Mixture-of-Recursions (arXiv 2507.10524), Relaxed Recursive Transformers (2410.20672), Ouro/LoopLM (2510.25741), LoopFormer (2602.11451), Fully Looped Transformer (2605.18797), LT2 (2605.20670), Looped Latent Attention (2607.15456), Pipeline-Native Transformers (2608.23841), CED-Loop (2612.07005).
+Mixture-of-Recursions (arXiv 2507.10524), Relaxed Recursive Transformers (2410.20672), Ouro/LoopLM (2510.25741), Huginn / Recurrent Depth (2502.05171), LoopFormer (2602.11451), Fully Looped Transformer (2605.18797), LT2 (2605.20670), Looped Latent Attention (2607.15456), Pipeline-Native Transformers (2608.23841), CED-Loop (2612.07005).
 
 ## 라이선스
 

@@ -1,0 +1,14 @@
+coil_lora_s1 step 0 loss 5.6772 gn 4.25 t 1s
+coil_lora_s1 step 250 loss 1.9388 gn 0.69 t 121s
+coil_lora_s1 step 500 loss 1.8001 gn 0.50 t 238s
+coil_lora_s1 step 750 loss 1.5769 gn 0.44 t 355s
+coil_lora_s1 step 1000 loss 1.5511 gn 0.39 t 473s
+coil_lora_s1 step 1250 loss 1.4725 gn 0.38 t 591s
+coil_lora_s1 step 1500 loss 1.4740 gn 0.38 t 711s
+coil_lora_s1 step 1750 loss 1.4753 gn 0.35 t 824s
+coil_lora_s1 step 2000 loss 1.3758 gn 0.34 t 935s
+coil_lora_s1 step 2250 loss 1.3988 gn 0.35 t 1047s
+coil_lora_s1 step 2500 loss 1.3204 gn 0.35 t 1158s
+coil_lora_s1 step 2750 loss 1.3685 gn 0.38 t 1273s
+coil_lora_s1 step 2999 loss 1.3195 gn 0.35 t 1384s
+RESULT coil_lora_s1 params 697264 bpc 1.9476 time 1384

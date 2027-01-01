@@ -1,0 +1,170 @@
+{
+ "coil_ds_s0": {
+  "kind": "coil",
+  "params": 648112,
+  "bpc": 1.949487991508829,
+  "ms_b1_ctx128": 5.425723499683954,
+  "block_passes": 6
+ },
+ "coil_ds_s1": {
+  "kind": "coil",
+  "params": 648112,
+  "bpc": 1.9506200888059648,
+  "ms_b1_ctx128": 5.333930500455608,
+  "block_passes": 6
+ },
+ "coil_lora_s0": {
+  "kind": "coil",
+  "params": 697264,
+  "bpc": 1.944149628528216,
+  "ms_b1_ctx128": 6.044979999387579,
+  "block_passes": 6
+ },
+ "coil_lora_s1": {
+  "kind": "coil",
+  "params": 697264,
+  "bpc": 1.9476193355137106,
+  "ms_b1_ctx128": 6.018278500050656,
+  "block_passes": 6
+ },
+ "coil_plus2_s0": {
+  "kind": "coil",
+  "params": 672688,
+  "bpc": 1.94805978308257,
+  "ms_b1_ctx128": 6.33497999933752,
+  "block_passes": 6
+ },
+ "coil_plus2_s1": {
+  "kind": "coil",
+  "params": 672688,
+  "bpc": 1.939531249417609,
+  "ms_b1_ctx128": 5.998815499879129,
+  "block_passes": 6
+ },
+ "coil_plus_s0": {
+  "kind": "coil",
+  "params": 697264,
+  "bpc": 1.9451455370636999,
+  "ms_b1_ctx128": 5.987679000099888,
+  "block_passes": 6
+ },
+ "coil_plus_s1": {
+  "kind": "coil",
+  "params": 697264,
+  "bpc": 1.9498616668134912,
+  "ms_b1_ctx128": 5.965448999631917,
+  "block_passes": 6
+ },
+ "coil_s0": {
+  "kind": "coil",
+  "params": 648112,
+  "bpc": 1.9492395410718264,
+  "ms_b1_ctx128": 5.449346000204969,
+  "block_passes": 6
+ },
+ "coil_s1": {
+  "kind": "coil",
+  "params": 648112,
+  "bpc": 1.9501670435079295,
+  "ms_b1_ctx128": 5.363039499570732,
+  "block_passes": 6
+ },
+ "dense3_s0": {
+  "kind": "dense",
+  "params": 639872,
+  "bpc": 1.9535088168990133,
+  "ms_b1_ctx128": 2.464071999384032,
+  "block_passes": 3
+ },
+ "dense3_s1": {
+  "kind": "dense",
+  "params": 639872,
+  "bpc": 1.9568026501261693,
+  "ms_b1_ctx128": 2.486762999978964,
+  "block_passes": 3
+ },
+ "dense6_s0": {
+  "kind": "dense",
+  "params": 1230464,
+  "bpc": 1.8999226560236615,
+  "ms_b1_ctx128": 4.818636000891274,
+  "block_passes": 6
+ },
+ "dense6_s1": {
+  "kind": "dense",
+  "params": 1230464,
+  "bpc": 1.9016582834383378,
+  "ms_b1_ctx128": 4.820133999601239,
+  "block_passes": 6
+ },
+ "huginn_s0": {
+  "kind": "huginn",
+  "params": 672640,
+  "bpc": 2.0043119975137658,
+  "ms_b1_ctx128": 5.412478500147699,
+  "block_passes": 6
+ },
+ "huginn_s1": {
+  "kind": "huginn",
+  "params": 672640,
+  "bpc": 2.0171274352276276,
+  "ms_b1_ctx128": 5.361061500479991,
+  "block_passes": 6
+ },
+ "loop_s0": {
+  "kind": "loop",
+  "params": 639872,
+  "bpc": 1.953673769759022,
+  "ms_b1_ctx128": 4.965351999089762,
+  "block_passes": 6
+ },
+ "loop_s1": {
+  "kind": "loop",
+  "params": 639872,
+  "bpc": 1.9480981782093754,
+  "ms_b1_ctx128": 4.90194800113386,
+  "block_passes": 6
+ },
+ "mor_s0": {
+  "kind": "mor",
+  "params": 640388,
+  "bpc": 1.962547902560892,
+  "ms_b1_ctx128": 5.262362999019388,
+  "block_passes": 4.450164794921875
+ },
+ "mor_s1": {
+  "kind": "mor",
+  "params": 640388,
+  "bpc": 1.9567822916798734,
+  "ms_b1_ctx128": 5.612008500975207,
+  "block_passes": 4.4875030517578125
+ },
+ "ouro_s0": {
+  "kind": "ouro",
+  "params": 640001,
+  "bpc": 1.9564068320552084,
+  "ms_b1_ctx128": 5.031291500017687,
+  "block_passes": 6
+ },
+ "ouro_s1": {
+  "kind": "ouro",
+  "params": 640001,
+  "bpc": 1.9529536998976909,
+  "ms_b1_ctx128": 5.037726999944425,
+  "block_passes": 6
+ },
+ "rrt_s0": {
+  "kind": "rrt",
+  "params": 672640,
+  "bpc": 1.942220800103127,
+  "ms_b1_ctx128": 5.629963499814039,
+  "block_passes": 6
+ },
+ "rrt_s1": {
+  "kind": "rrt",
+  "params": 672640,
+  "bpc": 1.9544576666816549,
+  "ms_b1_ctx128": 5.689435500244144,
+  "block_passes": 6
+ }
+}

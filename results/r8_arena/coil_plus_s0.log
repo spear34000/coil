@@ -1,0 +1,14 @@
+coil_plus_s0 step 0 loss 7.3001 gn 5.36 t 1s
+coil_plus_s0 step 250 loss 2.5349 gn 0.96 t 160s
+coil_plus_s0 step 500 loss 2.1789 gn 0.65 t 320s
+coil_plus_s0 step 750 loss 2.1427 gn 0.54 t 491s
+coil_plus_s0 step 1000 loss 1.9183 gn 0.47 t 657s
+coil_plus_s0 step 1250 loss 1.8991 gn 0.45 t 828s
+coil_plus_s0 step 1500 loss 1.9021 gn 0.46 t 996s
+coil_plus_s0 step 1750 loss 1.8610 gn 0.44 t 1166s
+coil_plus_s0 step 2000 loss 1.8221 gn 0.47 t 1330s
+coil_plus_s0 step 2250 loss 1.8016 gn 0.43 t 1495s
+coil_plus_s0 step 2500 loss 1.7906 gn 0.45 t 1657s
+coil_plus_s0 step 2750 loss 1.8025 gn 0.48 t 1825s
+coil_plus_s0 step 2999 loss 1.8089 gn 0.46 t 1988s
+RESULT coil_plus_s0 params 697264 bpc 1.9451 time 1988

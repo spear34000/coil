@@ -17,6 +17,7 @@ cfg() {
     ouro)     echo "--kind ouro --R 4 --Rmax 4 --elastic 0 --ouro_beta 0.1" ;;
     coil_ds)  echo "--kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0 --deep_sup 0.3" ;;
     coil_plus) echo "--kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0 --deep_sup 0.3 --coil_lora 1 --lora_rank 4" ;;
+    coil_plus2) echo "--kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0 --deep_sup 0.3 --coil_lora 1 --lora_rank 2" ;;
     coil_lora) echo "--kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0 --coil_lora 1 --lora_rank 4" ;;
     *) echo "unknown config $1" >&2; exit 1 ;;
   esac
