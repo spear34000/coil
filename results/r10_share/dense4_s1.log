@@ -1,0 +1,14 @@
+dense4_s1 step 0 loss 5.5762 gn 5.07 t 0s
+dense4_s1 step 250 loss 1.9010 gn 0.59 t 71s
+dense4_s1 step 500 loss 1.7600 gn 0.44 t 140s
+dense4_s1 step 750 loss 1.5537 gn 0.38 t 210s
+dense4_s1 step 1000 loss 1.5526 gn 0.37 t 280s
+dense4_s1 step 1250 loss 1.4772 gn 0.36 t 351s
+dense4_s1 step 1500 loss 1.4564 gn 0.32 t 435s
+dense4_s1 step 1750 loss 1.4526 gn 0.31 t 507s
+dense4_s1 step 2000 loss 1.3670 gn 0.31 t 576s
+dense4_s1 step 2250 loss 1.3753 gn 0.30 t 645s
+dense4_s1 step 2500 loss 1.3119 gn 0.32 t 712s
+dense4_s1 step 2750 loss 1.3425 gn 0.33 t 780s
+dense4_s1 step 2999 loss 1.3121 gn 0.31 t 848s
+RESULT dense4_s1 params 836736 bpc 1.9325 time 848

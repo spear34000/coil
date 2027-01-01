@@ -9,6 +9,8 @@ cfg() {
   case "$1" in
     dense6)   echo "--kind dense --n_layers 6" ;;
     dense3)   echo "--kind dense --n_layers 3" ;;
+    dense4)   echo "--kind dense --n_layers 4" ;;
+    dense5)   echo "--kind dense --n_layers 5" ;;
     loop)     echo "--kind loop --elastic 0" ;;
     coil)     echo "--kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0" ;;
     coil_legacy) echo "--kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0 --muon_legacy 1" ;;
@@ -33,5 +35,6 @@ mkdir -p runs_arena
 for n in "$@"; do
   base="${n%_s*}"; seed="${n##*_s}"; extra=""
   if [[ $base == *_mlr* ]]; then extra="--muon_lr 0.${base##*_mlr}"; base="${base%_mlr*}"; fi
-  echo "python train.py --name $n $(cfg "$base") $extra --seed $seed $COMMON > runs_arena/$n.log 2>&1"
+  c=$(cfg "$base") || exit 1
+  echo "python train.py --name $n $c $extra --seed $seed $COMMON > runs_arena/$n.log 2>&1"
 done | xargs -P 4 -I{} bash -c "{}"

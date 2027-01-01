@@ -1,0 +1,14 @@
+dense5_s0 step 0 loss 5.5926 gn 4.87 t 1s
+dense5_s0 step 250 loss 1.9244 gn 0.68 t 88s
+dense5_s0 step 500 loss 1.6947 gn 0.57 t 174s
+dense5_s0 step 750 loss 1.6227 gn 0.38 t 262s
+dense5_s0 step 1000 loss 1.4597 gn 0.33 t 363s
+dense5_s0 step 1250 loss 1.4520 gn 0.33 t 466s
+dense5_s0 step 1500 loss 1.4251 gn 0.32 t 554s
+dense5_s0 step 1750 loss 1.4058 gn 0.30 t 640s
+dense5_s0 step 2000 loss 1.3621 gn 0.35 t 722s
+dense5_s0 step 2250 loss 1.3538 gn 0.31 t 806s
+dense5_s0 step 2500 loss 1.3522 gn 0.30 t 889s
+dense5_s0 step 2750 loss 1.3600 gn 0.33 t 970s
+dense5_s0 step 2999 loss 1.3664 gn 0.32 t 1050s
+RESULT dense5_s0 params 1033600 bpc 1.912 time 1050
