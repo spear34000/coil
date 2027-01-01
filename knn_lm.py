@@ -17,7 +17,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 import faiss
-from coil.model import LM
+from coil.retrieval import load_run, features, window_hashes, seen_mask
 
 p = argparse.ArgumentParser()
 p.add_argument("runs", nargs="+")
@@ -41,33 +41,7 @@ va = np.frombuffer(open(a.val_data, "rb").read(), dtype=np.uint8).astype(np.int6
 
 
 def load(name):
-    j = json.load(open(os.path.join(a.dir, name + ".json"))); g = j["args"]
-    m = LM(256, d=g["d"], ctx=g["ctx"], kind=g["kind"], n_layers=g["n_layers"], R=g["R"], Rmin=g["Rmin"],
-           Rmax=g["Rmax"], n_pre=g.get("n_pre", 1), n_core=g.get("n_core", 1), n_post=g.get("n_post", 1),
-           kv_share=bool(g["kv_share"]), damp=bool(g["damp"]), modulate=bool(g["modulate"]), inject=g["inject"],
-           inject_init=g.get("inject_init", 0.0), mlp_act=g.get("mlp_act", "gelu"), lora_rank=g.get("lora_rank", 4),
-           coil_lora=bool(g.get("coil_lora", 0)))
-    m.load_state_dict(torch.load(os.path.join(a.dir, name + ".pt"), map_location="cpu")); m.eval()
-    return m, j
-
-
-@torch.no_grad()
-def features(m, x, R):
-    """(normalized hidden state fed to the head, log-probs) at every position, trained depth, no exit"""
-    h = m.tok(x) + m.pos(torch.arange(x.shape[1]))
-    if m.kind == "dense":
-        for blk in m.layers:
-            h, _ = blk(h)
-    else:
-        for blk in m.pre:
-            h, _ = blk(h)
-        inj = h
-        for k in range(R):
-            h, _ = m.core_step(h, inj, k, None)
-        for blk in m.post:
-            h, _ = blk(h)
-    z = m.nf(h)
-    return z, F.log_softmax(m.head(z), -1)
+    return load_run(a.dir, name)
 
 
 def batches(ctx, seed, n):
@@ -109,30 +83,12 @@ def mix_bpc(lp, D, I, vals, y, lam, T, per_pos=False):
     return F.nll_loss(pm, y).item() / math.log(2)
 
 
-def seen_mask(ctx, seed, nb, L):
-    """True where the L bytes ending at the target byte (L-1 bytes of context + target) occur anywhere in the whole
-    training text: those positions can be recalled verbatim, the rest need generalization"""
-    P = np.uint64(1099511628211)
-    def hashes(b):
-        b = b.astype(np.uint64); h = np.zeros(len(b) - L + 1, np.uint64)
-        with np.errstate(over="ignore"):
-            for j in range(L):
-                h = h * P + b[j:len(b) - L + 1 + j]
-        return h
-    train_h = np.unique(hashes(tr))
-    rng = np.random.default_rng(seed); masks = []
-    for _ in range(nb):
-        ix = rng.integers(0, len(va) - ctx - 1, 64)
-        for i in ix:  # window k of va[i+2-L : i+ctx+1] ends at target index i+1+k
-            if i + 2 - L < 0:
-                masks.append(np.zeros(ctx, bool)); continue
-            vh = hashes(va[i + 2 - L:i + ctx + 1])
-            j = np.searchsorted(train_h, vh).clip(max=len(train_h) - 1)
-            masks.append(train_h[j] == vh)
-    return torch.from_numpy(np.concatenate(masks))
+def val_starts(ctx, seed, nb):
+    rng = np.random.default_rng(seed)
+    return np.concatenate([rng.integers(0, len(va) - ctx - 1, 64) for _ in range(nb)])
 
 
-SEEN = seen_mask(128, 1234, 8, 32)
+SEEN = seen_mask(np.unique(window_hashes(tr)), va, val_starts(128, 1234, 8), 128)
 print(f"validation positions whose 32-byte window occurs verbatim in the training text: {SEEN.float().mean().item():.2%}", flush=True)
 
 def evaluate(idx, Vn, nk, n, Q, r, extra):

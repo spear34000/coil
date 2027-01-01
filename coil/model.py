@@ -258,12 +258,15 @@ class LM(nn.Module):
         return x, new_kvs
 
     # ------------------------------------------------------------------ forward
-    def forward(self, idx, R=None, exit_eps=None, return_stats=False, targets=None, exit_q=None):
+    def forward(self, idx, R=None, exit_eps=None, return_stats=False, targets=None, exit_q=None, x_add=None):
         """targets given -> returns the training loss (CE + any auxiliary terms) instead of logits.
         exit_eps: convergence exit (any looped kind). exit_q: Ouro exit-CDF threshold.
-        MoR always routes (top-k in training, threshold 0.5 at eval)."""
+        MoR always routes (top-k in training, threshold 0.5 at eval).
+        x_add: (B, T, d) added to the input embedding (retro.py: retrieved-neighbour features)."""
         B, T = idx.shape
         h = self.tok(idx) + self.pos(torch.arange(T, device=idx.device))
+        if x_add is not None:
+            h = h + x_add
         stats = {}
         aux = []
         if self.kind == "dense":
