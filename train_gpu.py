@@ -45,6 +45,11 @@ p.add_argument("--inject_init", type=float, default=0.0)
 p.add_argument("--elastic_pR", type=float, default=0.0)
 p.add_argument("--mlp_act", default="gelu", choices=["gelu", "relu2"])
 p.add_argument("--mlp_topk", type=float, default=0.0)
+p.add_argument("--deep_sup", type=float, default=0.0, help="coil: weight of per-loop CE through coda+head (Coil+)")
+p.add_argument("--deep_sup_frac", type=float, default=0.25, help="fraction of positions used for the per-loop CE")
+p.add_argument("--coil_lora", type=int, default=0, help="coil: per-loop LoRA on every core linear (Coil+)")
+p.add_argument("--lora_rank", type=int, default=8)
+p.add_argument("--muon_legacy", type=int, default=0, help="1: per-loop gain/gate vectors also go to Muon (runs before 2027-01-01)")
 p.add_argument("--opt", default="adamw", choices=["adamw", "muon"])
 p.add_argument("--muon_lr", type=float, default=0.02)
 p.add_argument("--tokens", type=float, default=1e9, help="total training tokens")
@@ -106,7 +111,8 @@ VOCAB = 50304  # GPT-2 50257 padded to a multiple of 64
 model = LM(VOCAB, d=cfg["d"], nh=cfg["nh"], ctx=T, kind=a.kind, n_layers=a.n_layers,
            n_pre=a.n_pre, n_core=a.n_core, n_post=a.n_post, R=a.R, Rmin=a.Rmin, Rmax=a.Rmax,
            kv_share=bool(a.kv_share), damp=bool(a.damp), modulate=bool(a.modulate), inject=a.inject,
-           cr=a.cr if a.kind != "dense" else 0.0, cr_rho=a.cr_rho, inject_init=a.inject_init, mlp_act=a.mlp_act, mlp_topk=a.mlp_topk).to(dev)
+           cr=a.cr if a.kind != "dense" else 0.0, cr_rho=a.cr_rho, inject_init=a.inject_init, mlp_act=a.mlp_act, mlp_topk=a.mlp_topk,
+           deep_sup=a.deep_sup, deep_sup_frac=a.deep_sup_frac, coil_lora=bool(a.coil_lora), lora_rank=a.lora_rank).to(dev)
 n_params = model.n_params()
 eff_layers = a.n_layers if a.kind == "dense" else a.n_pre + a.R * a.n_core + a.n_post
 non_emb = n_params - model.tok.weight.numel() - model.pos.weight.numel()
@@ -118,7 +124,7 @@ print(f"device={dev} amp={'bf16' if bf16 else ('fp16' if use_amp else 'fp32')} p
 
 if a.opt == "muon":
     from coil.muon import Muon, split_params
-    mp, ap = split_params(model)
+    mp, ap = split_params(model, legacy=bool(a.muon_legacy))
     opts = [Muon(mp, lr=a.muon_lr), torch.optim.AdamW(ap, lr=lr_peak, betas=(0.9, 0.95), weight_decay=0.0, fused=(dev == "cuda"))]
 else:
     decay = [p_ for n, p_ in model.named_parameters() if p_.dim() >= 2]
@@ -183,10 +189,13 @@ while step < steps:
     for _ in range(accum):
         x, y = get_batch(train, a.micro_bs, rng)
         with ctx_amp:
-            lg = fwd(x, R=R) if a.kind != "dense" else fwd(x)
-            loss = F.cross_entropy(lg.view(-1, lg.size(-1)), y.view(-1))
-            if a.kind != "dense" and a.cr > 0:
-                loss = loss + a.cr * model.aux
+            if a.kind != "dense" and a.deep_sup > 0:
+                loss = fwd(x, R=R, targets=y)  # CE + deep supervision + contraction reg, computed in the model
+            else:
+                lg = fwd(x, R=R) if a.kind != "dense" else fwd(x)
+                loss = F.cross_entropy(lg.view(-1, lg.size(-1)), y.view(-1))
+                if a.kind != "dense" and a.cr > 0:
+                    loss = loss + a.cr * model.aux
         scaler.scale(loss / accum).backward(); loss_acc += loss.item() / accum
     for o in opts: scaler.unscale_(o)
     gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0).item()

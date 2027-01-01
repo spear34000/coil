@@ -150,12 +150,14 @@ class LM(nn.Module):
                  kv_share=False, damp=True, modulate=True, inject=True, cr=0.0, cr_rho=0.5, inject_init=0.0,
                  inject_decay=0.65, mlp_act="gelu", mlp_topk=0.0,
                  lora_rank=4, huginn_bptt=8, mor_caps=None, mor_aux=0.1, ouro_beta=0.1, ouro_q=0.5,
-                 deep_sup=0.0, coil_lora=False):
+                 deep_sup=0.0, coil_lora=False, deep_sup_frac=1.0):
         """inject: 0 none | 1 plain h+x | 2 learned per-loop/channel gate (init inject_init)
                    3 fixed schedule h + inject_init*inject_decay**k * x (not learned)
                    4 normalized h + g_k * RMSNorm(x), g_k learned per loop/channel (init inject_init)
         deep_sup: (coil) weight of the mean per-loop CE through coda + head (Ouro-style deep supervision)
-        coil_lora: (coil) add RRT-style per-loop LoRA (rank lora_rank) on every linear of the core"""
+        coil_lora: (coil) add RRT-style per-loop LoRA (rank lora_rank) on every linear of the core
+        deep_sup_frac: fraction of positions (random each step) whose per-loop CE is computed; the coda still
+                       sees the whole sequence. <1 keeps the extra LM-head cost down at large vocab."""
         super().__init__()
         assert kind == "dense" or kind in self.LOOPED, kind
         self.kind, self.R, self.Rmin, self.Rmax = kind, R, Rmin, Rmax
@@ -163,7 +165,7 @@ class LM(nn.Module):
         self.inject_on = True  # two-phase training switches injection off for phase 1
         self.cr, self.cr_rho = cr, cr_rho  # contraction regularizer
         self.huginn_bptt, self.mor_caps, self.mor_aux = huginn_bptt, mor_caps, mor_aux
-        self.ouro_beta, self.ouro_q, self.deep_sup = ouro_beta, ouro_q, deep_sup
+        self.ouro_beta, self.ouro_q, self.deep_sup, self.deep_sup_frac = ouro_beta, ouro_q, deep_sup, deep_sup_frac
         self.aux = torch.zeros(())
         self.tok = nn.Embedding(vocab, d)
         self.pos = nn.Embedding(ctx, d)
@@ -336,8 +338,16 @@ class LM(nn.Module):
                 if targets is not None or exit_q is not None:
                     per_loop_logits.append(self.readout(h))
             elif self.kind == "coil" and self.deep_sup > 0 and targets is not None and k < R - 1:
-                lg = self.readout(h)
-                sup.append(F.cross_entropy(lg.view(-1, lg.size(-1)), targets.view(-1)))
+                if self.deep_sup_frac >= 1:
+                    lg = self.readout(h)
+                    sup.append(F.cross_entropy(lg.view(-1, lg.size(-1)), targets.view(-1)))
+                else:
+                    hh = h
+                    for blk in self.post:
+                        hh, _ = blk(hh)
+                    pos = torch.randperm(T, device=h.device)[:max(1, int(T * self.deep_sup_frac))]
+                    lg = self.head(self.nf(hh[:, pos]))
+                    sup.append(F.cross_entropy(lg.reshape(-1, lg.size(-1)), targets[:, pos].reshape(-1)))
         self.aux = torch.stack(pen).mean() if pen else torch.zeros(())
         stats["loops_used"] = loops_used.mean().item() if (exit_eps is not None or self.kind == "mor") else R
         stats["deltas"] = deltas
