@@ -49,7 +49,7 @@
 
 ## 지금까지 확인된 것 (README 표가 원본)
 
-- GPU 51.6M, 3억 토큰, Muon + GELU에서 Coil 3.805 대 dense8 3.827로 같은 파라미터에서 Coil이 앞섰다(단일 시드, 학습 연산 1.33배). 다음 검증은 연산이 같은 dense12와 시드 재현이다.
+- GPU 51.6M, 3억 토큰, Muon + GELU에서 Coil은 두 시드 3.805/3.806으로 같은 파라미터의 dense8(3.827)보다 좋다. 학습 연산이 같은 dense12(64.0M, 비임베딩 1.5배)는 3.776으로 Coil보다 0.030 좋다. Coil의 품질 근거는 "같은 메모리" 기준이다.
 - Muon 옵티마이저(`--opt muon`)가 가장 큰 개선이다. dense 3층 2.163 → 1.954, 같은 품질에 스텝 절반 이하. Muon + GELU에서는 루프와 dense가 1.954로 같아서, 아래 AdamW 기준 루프 우위는 옵티마이저 탓이 컸다. Muon에서는 ReLU²가 오히려 나쁘다.
 - (AdamW 기준) 같은 파라미터에서 루프가 dense를 이긴다. WikiText 60MB 바이트 단위 0.64M 모델, 두 시드에서 기본 루프 2.135/2.133, dense 3층 2.163/2.167 bpc.
 - ReLU²(`--mlp_act relu2`)는 모든 구조를 약 0.03 bpc 개선한다(기본 루프 2.104, Coil 최고 2.123/2.130, dense 3층 2.127/2.132). 구조 간 순위는 같다.
@@ -81,7 +81,7 @@
 | --- | --- | --- | --- |
 | K1 | Kaggle 60M 비교 4종(dense8, dense12, coil_fix, coil_best), 각 6,000만 토큰 | 클라우드 | 완료: dense8 5.743이 최저, 학습이 너무 짧아 판단 보류 |
 | K2 | Kaggle dense8 vs Coil 최고 설정, ReLU², 각 3억 토큰 | 클라우드 | 완료: dense8 4.028, Coil 4.123. 같은 파라미터에서 dense 우위 |
-| K5 | Kaggle dense12(같은 연산) + Coil seed 1, Muon + GELU, 각 3억 토큰 | 클라우드 | 진행 중 |
+| K5 | Kaggle dense12(같은 연산) + Coil seed 1, Muon + GELU, 각 3억 토큰 | 클라우드 | 완료: dense12 3.776, Coil seed 1 3.806(seed 0 3.805). 같은 파라미터 우위는 재현, 같은 연산에서는 dense12가 0.030 우위 |
 | K4 | Kaggle dense8 vs Coil 최고 설정, Muon + GELU, 각 3억 토큰 | 클라우드 | 완료: Coil 3.805, dense8 3.827. 같은 파라미터에서 Coil 우위(단일 시드, 연산 1.33배) |
 | K3 | Kaggle CPU 세션 d=256 비교(dense3, dense6, 루프, Coil 최고) | 클라우드 | 완료: Coil 1.989, 루프 1.985, dense3 2.001. 폭이 커지자 Coil-루프 차이가 0.004로 축소 |
 | T1 | 노트북(Core Ultra 7 258V)에서 캐시 절벽 측정 | Claude Code | 대기 |
