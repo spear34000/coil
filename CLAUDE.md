@@ -66,6 +66,7 @@
 - (AdamW 기준) 같은 파라미터에서 루프가 dense를 이긴다. WikiText 60MB 바이트 단위 0.64M 모델, 두 시드에서 기본 루프 2.135/2.133, dense 3층 2.163/2.167 bpc.
 - ReLU²(`--mlp_act relu2`)는 모든 구조를 약 0.03 bpc 개선한다(기본 루프 2.104, Coil 최고 2.123/2.130, dense 3층 2.127/2.132). 구조 간 순위는 같다.
 - 아레나(CPU, Muon, 2시드): 같은 코드로 재구현한 RRT 1.948, Ouro 1.955, MoR 1.960, Huginn 2.011, 기본 루프 1.951, dense3 1.955, dense6(같은 연산) 1.901. Coil+ 1.944가 같은 파라미터급 1위다. RRT·기본 루프는 R≠4에서 무너지고(R=12에서 4.26/4.02), Ouro는 R=1만 Coil+보다 좋다(1.995 대 2.010).
+- d=256(2시드)에서는 Coil+와 Coil이 학습 깊이에서 동률(1.867/1.868)이고, Coil+는 같은 품질을 루프 29% 적게 낸다. Coil+의 이득은 추론 비용 쪽이다.
 - 현재 최고 설정(Muon)은 Coil+: `--kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0 --deep_sup 0.3 --coil_lora 1 --lora_rank 2 --opt muon`. 아래 AdamW 기록의 이전 최고 Coil 설정은 `--kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0`이다. 두 시드에서 2.151/2.150 bpc이고, R=12에서 2.21로 버틴다. 조기 종료 ε=0.1에서 평균 3.5루프에 2.152다.
 - 학습 없는 변환(Qwen3-0.6B 층 공유 + SVD LoRA)은 perplexity를 15.6에서 3,000 이상으로 망가뜨린다.
 - CPU 캐시 효과: 공유 가중치가 L3에 들어가면 같은 연산량에서 디코드가 1.29~1.55배 빨랐다(서버 VM 실측, 노트북은 미측정).
@@ -101,7 +102,7 @@
 | T4 | 캐시 상주 int4 디코드 커널로 실제 tok/s 측정 | Claude Code | 대기 |
 | T5 | Qwen3-0.6B → Coil 변환 + LoRA 증류 회복 곡선 | Claude Code | 대기 |
 | T6 | 노트북에서 Qwen4-35B-A3B 실행, tok/s·메모리 측정, 공개 벤치 일부 재현 | Claude Code | 대기 |
-| A2 | 아레나 폭 확장 확인: d=256에서 Coil+ 대 Coil, Muon, 3,000스텝, 2시드 (`arena.sh coil_plus256_s0 ...`) | Claude Code | 진행 중 (Claude Code) |
+| A2 | 아레나 폭 확장 확인: d=256에서 Coil+ 대 Coil, Muon, 3,000스텝, 2시드 (`results/r9_d256_muon/`) | Claude Code | 완료: 학습 깊이는 동률(1.867 대 1.868). R=1 1.914 대 2.040, 같은 품질에 루프 29% 적음(2.1 대 2.95). 이득은 품질보다 추론 비용 쪽 |
 | A1 | 경쟁 구조 아레나(RRT, Huginn, MoR, Ouro) 대 Coil, CPU WikiText Muon 3,000스텝, 2시드 (`arena.sh`, `results/r8_arena/`) | Claude Code | 완료: Coil+(LoRA r=2 + 심층 감독) 평균 1.944로 같은 파라미터급 1위, RRT 1.948과는 시드 오차 안 동률, 깊이 강건성·조기 종료는 Coil+ 우위. 같은 연산 dense6 1.901에는 0.043 패 |
 
 ### T1. 노트북 캐시 절벽

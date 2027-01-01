@@ -1,0 +1,14 @@
+coil_plus256_s1 step 0 loss 7.3128 gn 9.70 t 2s
+coil_plus256_s1 step 250 loss 2.3516 gn 0.71 t 484s
+coil_plus256_s1 step 500 loss 2.2436 gn 0.57 t 952s
+coil_plus256_s1 step 750 loss 1.9770 gn 0.50 t 1435s
+coil_plus256_s1 step 1000 loss 1.9427 gn 0.51 t 1937s
+coil_plus256_s1 step 1250 loss 1.8526 gn 0.46 t 2410s
+coil_plus256_s1 step 1500 loss 1.8348 gn 0.44 t 2907s
+coil_plus256_s1 step 1750 loss 1.8511 gn 0.40 t 3373s
+coil_plus256_s1 step 2000 loss 1.7196 gn 0.38 t 3849s
+coil_plus256_s1 step 2250 loss 1.7230 gn 0.39 t 4328s
+coil_plus256_s1 step 2500 loss 1.6476 gn 0.40 t 4796s
+coil_plus256_s1 step 2750 loss 1.6932 gn 0.41 t 5280s
+coil_plus256_s1 step 2999 loss 1.6452 gn 0.38 t 5743s
+RESULT coil_plus256_s1 params 2574128 bpc 1.867 time 5743
