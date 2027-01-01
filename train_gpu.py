@@ -65,6 +65,8 @@ p.add_argument("--compile", type=int, default=0)
 p.add_argument("--seed", type=int, default=0)
 p.add_argument("--device", default="auto")
 p.add_argument("--max_hours", type=float, default=0, help="stop training after this many hours (0 = no limit), then run the final eval")
+p.add_argument("--xpu_sdpa", default="math", choices=["math", "fused"],
+               help="xpu only: attention kernel. math = aten math op (fast on Arc 140V), fused = torch default")
 a = p.parse_args()
 cfg = PRESETS[a.preset]
 lr_peak = a.lr or cfg["lr"]
@@ -80,6 +82,16 @@ if dev == "cuda":
     torch.backends.cuda.matmul.allow_tf32 = True; torch.backends.cudnn.allow_tf32 = True
 elif dev == "xpu":
     bf16 = True
+    if a.xpu_sdpa == "math":
+        # torch 2.16 on Arc 140V (Xe2): the fused SDPA backward runs a generic oneDNN kernel that takes ~86% of
+        # the step and grows superlinearly with batch (micro_bs 8: 475 tok/s). sdpa_kernel(MATH) is ignored on
+        # XPU, so call the aten math op directly: 6.7k tok/s, same or lower bf16 error vs fp32 than fused.
+        _sdpa_math = torch.ops.aten._scaled_dot_product_attention_math
+
+        def _sdpa_xpu(q, k, v, attn_mask=None, dropout_p=0.0, is_causal=False, scale=None, enable_gqa=False):
+            return _sdpa_math(q, k, v, attn_mask, dropout_p, is_causal, scale=scale)[0]
+
+        F.scaled_dot_product_attention = _sdpa_xpu
 else:
     bf16 = False
 amp_dtype = torch.bfloat16 if bf16 else torch.float16
@@ -120,7 +132,8 @@ mean_R = (a.Rmin + a.Rmax) / 2 if (a.kind != "dense" and a.elastic) else a.R
 mean_layers = a.n_layers if a.kind == "dense" else a.n_pre + mean_R * a.n_core + a.n_post
 flops_per_token = 6 * (12 * cfg["d"] ** 2 * mean_layers + VOCAB * cfg["d"])  # training matmul FLOPs, approx.
 print(f"device={dev} amp={'bf16' if bf16 else ('fp16' if use_amp else 'fp32')} params={n_params/1e6:.1f}M "
-      f"non-emb={non_emb/1e6:.1f}M effective_layers={eff_layers} ~{flops_per_token/1e9:.2f} GFLOP/token", flush=True)
+      f"non-emb={non_emb/1e6:.1f}M effective_layers={eff_layers} ~{flops_per_token/1e9:.2f} GFLOP/token"
+      + (f" sdpa={a.xpu_sdpa}" if dev == "xpu" else ""), flush=True)
 
 if a.opt == "muon":
     from coil.muon import Muon, split_params
