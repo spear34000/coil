@@ -93,7 +93,7 @@
 | K2 | Kaggle dense8 vs Coil 최고 설정, ReLU², 각 3억 토큰 | 클라우드 | 완료: dense8 4.028, Coil 4.123. 같은 파라미터에서 dense 우위 |
 | K5 | Kaggle dense12(같은 연산) + Coil seed 1, Muon + GELU, 각 3억 토큰 | 클라우드 | 완료: dense12 3.776, Coil seed 1 3.806(seed 0 3.805). 같은 파라미터 우위는 재현, 같은 연산에서는 dense12가 0.030 우위 |
 | K4 | Kaggle dense8 vs Coil 최고 설정, Muon + GELU, 각 3억 토큰 | 클라우드 | 완료: Coil 3.805, dense8 3.827. 같은 파라미터에서 Coil 우위(단일 시드, 연산 1.33배) |
-| K6 | Kaggle Coil+(루프별 LoRA r=8 + 심층 감독 0.3, 위치 25%) seed 0/1, Muon + GELU, 각 3억 토큰. 비교 기준은 Coil 3.805/3.806, dense8 3.827, dense12 3.776 | Claude Code | 대기: 2027-01-01 05:20 UTC push가 Kaggle 주간 GPU 할당량(30시간) 초과로 거부됨. 코드·노트북은 준비 완료, 6시간마다 재시도 |
+| K6 | Kaggle Coil+(루프별 LoRA r=8 + 심층 감독 0.3, 위치 25%) seed 0/1, Muon + GELU, 각 3억 토큰. 비교 기준은 Coil 3.805/3.806, dense8 3.827, dense12 3.776 | Claude Code | 진행 중 (사용자 노트북): Kaggle 주간 할당량 소진, Modal은 결제 수단 필요로 거부. 노트북 Arc 140V에서 `laptop_k6.ps1` 실행 → `results/r9_laptop_coilplus/` |
 | K3 | Kaggle CPU 세션 d=256 비교(dense3, dense6, 루프, Coil 최고) | 클라우드 | 완료: Coil 1.989, 루프 1.985, dense3 2.001. 폭이 커지자 Coil-루프 차이가 0.004로 축소 |
 | T1 | 노트북(Core Ultra 7 258V)에서 캐시 절벽 측정 | Claude Code | 대기 |
 | T2 | `train_gpu.py` 처리량 병목 찾기 및 개선 | 클라우드 | 완료: T4 bf16 흉내가 원인, fp16으로 약 5배 |
