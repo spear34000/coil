@@ -28,6 +28,10 @@ p.add_argument("--store", default="1e6,3e6,1e7", help="datastore sizes in bytes 
 p.add_argument("--k", type=int, default=32)
 p.add_argument("--nprobe", type=int, default=32)
 p.add_argument("--threads", type=int, default=4)
+p.add_argument("--index", default="ivf_fp16", choices=["ivf_fp16", "ivfpq"],
+               help="ivf_fp16: exact-ish keys, one index per store size; ivfpq: product-quantized keys (pq_m bytes "
+                    "each) added in a stream, evaluated as the store grows (fits the whole training text in RAM)")
+p.add_argument("--pq_m", type=int, default=16)
 p.add_argument("--out", default="results/r11_knn/knn.json")
 a = p.parse_args()
 torch.set_num_threads(a.threads); faiss.omp_set_num_threads(a.threads)
@@ -131,55 +135,94 @@ def seen_mask(ctx, seed, nb, L):
 SEEN = seen_mask(128, 1234, 8, 32)
 print(f"validation positions whose 32-byte window occurs verbatim in the training text: {SEEN.float().mean().item():.2%}", flush=True)
 
+def evaluate(idx, Vn, nk, n, Q, r, extra):
+    """search the validation queries, tune lam/T on the fit batches, report bpc (all / novel positions) and a
+    surprise-gated variant that only searches where the model's own predictive entropy is high"""
+    (Zf, Lf, Yf), (Ze, Le, Ye, He, nll_m) = Q
+    idx.nprobe = a.nprobe
+    Df, If = idx.search(Zf, a.k)
+    t = time.time(); De, Ie = idx.search(Ze, a.k); ms_q = 1000 * (time.time() - t) / len(Ze) * a.threads
+    scale = float(np.median(Df[:, 0])) + 1e-6
+    best = None
+    for c in (0.1, 0.3, 1.0, 3.0, 10.0):
+        for lam in (0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6):
+            b = mix_bpc(Lf, Df, If, Vn, Yf, lam, c * scale)
+            if best is None or b < best[0]:
+                best = (b, lam, c)
+    pp = mix_bpc(Le, De, Ie, Vn, Ye, best[1], best[2] * scale, per_pos=True); bpc = pp.mean().item()
+    novel_knn = pp[~SEEN].mean().item()
+    gate = {}
+    for q in (0.25, 0.5, 0.75):
+        on = He > torch.quantile(He, q)
+        gate[f"search_{1 - q:.2f}"] = torch.where(on, pp, nll_m).mean().item()
+    d = {"keys": nk, "bpc_knn": bpc, "gain": r["bpc_model"] - bpc, "lam": best[1], "T_over_median_d": best[2],
+         "bpc_knn_novel": novel_knn, "gain_novel": r["bpc_model_novel"] - novel_knn,
+         "ms_per_query_1thread": ms_q, "surprise_gated_bpc": gate, **extra}
+    r["stores"][str(n)] = d
+    print(f"   store {n:>11,} bytes ({nk:,} keys): bpc {bpc:.4f} (gain {r['bpc_model'] - bpc:+.4f}, "
+          f"novel positions {novel_knn:.4f} vs {r['bpc_model_novel']:.4f}) lam {best[1]} T {best[2]}x  "
+          f"search {ms_q:.2f} ms/query/thread | searching only the most uncertain 75/50/25% of tokens: "
+          + " / ".join(f"{v:.4f}" for v in gate.values()), flush=True)
+
+
 out = json.load(open(a.out)) if os.path.exists(a.out) else {}
 for name in a.runs:
-    m, j = load(name); g = j["args"]; R = g["R"]
-    t0 = time.time()
-    K, V = build_store(m, R, g["ctx"], sizes[-1])
-    t_build = time.time() - t0
+    m, j = load(name); g = j["args"]; R = g["R"]; ctx = g["ctx"]
 
     def queries(seed, nb):
         Z, L, Y = [], [], []
-        for x, y in batches(g["ctx"], seed, nb):
+        for x, y in batches(ctx, seed, nb):
             z, lp = features(m, x, R)
             Z.append(z.reshape(-1, z.size(-1))); L.append(lp.reshape(-1, lp.size(-1))); Y.append(y.reshape(-1))
         return torch.cat(Z).numpy().astype(np.float32), torch.cat(L), torch.cat(Y)
 
     Zf, Lf, Yf = queries(999, 4)
     Ze, Le, Ye = queries(1234, 8)
+    He = -(Le.exp() * Le).sum(-1)
     nll_m = F.nll_loss(Le, Ye, reduction="none") / math.log(2)
+    Q = ((Zf, Lf, Yf), (Ze, Le, Ye, He, nll_m))
     r = {"params": j["params"], "bpc_model": nll_m.mean().item(), "bpc_model_novel": nll_m[~SEEN].mean().item(),
-         "seen_frac": SEEN.float().mean().item(), "build_s": t_build, "stores": {}}
-    print(f"{name}: model bpc {r['bpc_model']:.4f}, keys {len(K):,} built in {t_build:.0f}s", flush=True)
-    for n in sizes:
-        nk = min(len(K), n)  # one key per byte, in text order: the first nk keys come from the first ~n bytes
-        Kn, Vn = K[:nk], V[:nk]
-        nlist = int(2 * math.sqrt(nk))
-        q = faiss.IndexFlatL2(Kn.shape[1])
-        idx = faiss.IndexIVFScalarQuantizer(q, Kn.shape[1], nlist, faiss.ScalarQuantizer.QT_fp16)
-        sample = Kn[np.sort(np.random.default_rng(0).choice(nk, min(nk, 40 * nlist), replace=False))]
-        idx.train(sample.astype(np.float32))
-        for c in range(0, nk, 1_000_000):
-            idx.add(Kn[c:c + 1_000_000].astype(np.float32))
-        idx.nprobe = a.nprobe
-        Df, If = idx.search(Zf, a.k)
-        t = time.time(); De, Ie = idx.search(Ze, a.k); ms_q = 1000 * (time.time() - t) / len(Ze) * a.threads
-        scale = float(np.median(Df[:, 0])) + 1e-6
-        best = None
-        for c in (0.1, 0.3, 1.0, 3.0, 10.0):
-            for lam in (0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6):
-                b = mix_bpc(Lf, Df, If, Vn, Yf, lam, c * scale)
-                if best is None or b < best[0]:
-                    best = (b, lam, c)
-        pp = mix_bpc(Le, De, Ie, Vn, Ye, best[1], best[2] * scale, per_pos=True); bpc = pp.mean().item()
-        novel_knn = pp[~SEEN].mean().item()
-        r["stores"][str(n)] = {"keys": nk, "bpc_knn": bpc, "gain": r["bpc_model"] - bpc, "lam": best[1],
-                               "bpc_knn_novel": novel_knn, "gain_novel": r["bpc_model_novel"] - novel_knn,
-                               "T_over_median_d": best[2], "ms_per_query_1thread": ms_q, "nlist": nlist}
-        print(f"   store {n:>11,} bytes ({nk:,} keys): bpc {bpc:.4f} (gain {r['bpc_model'] - bpc:+.4f}, "
-              f"novel positions {novel_knn:.4f} vs {r['bpc_model_novel']:.4f}) "
-              f"lam {best[1]} T {best[2]}x  search {ms_q:.2f} ms/query/thread", flush=True)
-        del idx
+         "seen_frac": SEEN.float().mean().item(), "index": a.index, "stores": {}}
+    print(f"{name}: model bpc {r['bpc_model']:.4f} ({a.index})", flush=True)
+    t0 = time.time()
+    if a.index == "ivf_fp16":
+        K, V = build_store(m, R, ctx, sizes[-1])
+        r["build_s"] = time.time() - t0
+        for n in sizes:
+            nk = min(len(K), n)  # one key per byte, in text order: the first nk keys come from the first ~n bytes
+            Kn, Vn = K[:nk], V[:nk]
+            nlist = int(2 * math.sqrt(nk))
+            q = faiss.IndexFlatL2(Kn.shape[1])
+            idx = faiss.IndexIVFScalarQuantizer(q, Kn.shape[1], nlist, faiss.ScalarQuantizer.QT_fp16)
+            sample = Kn[np.sort(np.random.default_rng(0).choice(nk, min(nk, 40 * nlist), replace=False))]
+            idx.train(sample.astype(np.float32))
+            for c in range(0, nk, 1_000_000):
+                idx.add(Kn[c:c + 1_000_000].astype(np.float32))
+            evaluate(idx, Vn, nk, n, Q, r, {"nlist": nlist, "bytes_per_key": 2 * Kn.shape[1]})
+            del idx
+    else:
+        nmax = min(sizes[-1], len(tr))
+        nlist = int(2 * math.sqrt(nmax))
+        Ks, _ = build_store(m, R, ctx, min(nmax, 40 * nlist + ctx))  # training sample: keys of the first bytes
+        d = Ks.shape[1]
+        q = faiss.IndexFlatL2(d); idx = faiss.IndexIVFPQ(q, d, nlist, a.pq_m, 8)
+        idx.train(Ks.astype(np.float32)); del Ks
+        half = ctx // 2
+        starts = np.arange(0, nmax - ctx - 1, half)
+        V = np.empty(nmax, np.uint8); nk = 0; todo = list(sizes)
+        for c in range(0, len(starts), 256):
+            st = starts[c:c + 256]
+            x = torch.from_numpy(np.stack([tr[s:s + ctx] for s in st]))
+            y = np.stack([tr[s + 1:s + ctx + 1] for s in st])
+            z = features(m, x, R)[0].numpy()
+            lo = np.where(st == 0, 0, half)
+            kz = np.concatenate([z[i, lo[i]:] for i in range(len(st))]).astype(np.float32)
+            V[nk:nk + len(kz)] = np.concatenate([y[i, lo[i]:] for i in range(len(st))]); idx.add(kz); nk += len(kz)
+            last = c + 256 >= len(starts)
+            while todo and (nk >= todo[0] - ctx or last):
+                n = todo.pop(0)
+                evaluate(idx, V[:nk], nk, n, Q, r, {"nlist": nlist, "bytes_per_key": a.pq_m,
+                                                     "elapsed_s": time.time() - t0})
     out[name] = r
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     json.dump(out, open(a.out, "w"), indent=1)
