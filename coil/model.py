@@ -150,11 +150,12 @@ class LM(nn.Module):
                  kv_share=False, damp=True, modulate=True, inject=True, cr=0.0, cr_rho=0.5, inject_init=0.0,
                  inject_decay=0.65, mlp_act="gelu", mlp_topk=0.0,
                  lora_rank=4, huginn_bptt=8, mor_caps=None, mor_aux=0.1, ouro_beta=0.1, ouro_q=0.5,
-                 deep_sup=0.0):
+                 deep_sup=0.0, coil_lora=False):
         """inject: 0 none | 1 plain h+x | 2 learned per-loop/channel gate (init inject_init)
                    3 fixed schedule h + inject_init*inject_decay**k * x (not learned)
                    4 normalized h + g_k * RMSNorm(x), g_k learned per loop/channel (init inject_init)
-        deep_sup: (coil) weight of the mean per-loop CE through coda + head (Ouro-style deep supervision)"""
+        deep_sup: (coil) weight of the mean per-loop CE through coda + head (Ouro-style deep supervision)
+        coil_lora: (coil) add RRT-style per-loop LoRA (rank lora_rank) on every linear of the core"""
         super().__init__()
         assert kind == "dense" or kind in self.LOOPED, kind
         self.kind, self.R, self.Rmin, self.Rmax = kind, R, Rmin, Rmax
@@ -171,7 +172,8 @@ class LM(nn.Module):
             self.layers = nn.ModuleList([blk() for _ in range(n_layers)])
         else:
             nm = Rmax if (kind == "coil" and modulate) else 0
-            lora = dict(lora_loops=Rmax, lora_rank=lora_rank) if kind == "rrt" else {}
+            use_lora = kind == "rrt" or (kind == "coil" and coil_lora)
+            lora = dict(lora_loops=Rmax, lora_rank=lora_rank) if use_lora else {}
             self.pre = nn.ModuleList([blk() for _ in range(n_pre)])
             self.core = nn.ModuleList([blk(n_loops_mod=nm, rank=rank, **lora) for _ in range(n_core)])
             self.post = nn.ModuleList([blk() for _ in range(n_post)])

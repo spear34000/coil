@@ -1,0 +1,14 @@
+rrt_s0 step 0 loss 5.5898 gn 5.07 t 0s
+rrt_s0 step 250 loss 1.9283 gn 0.76 t 99s
+rrt_s0 step 500 loss 1.6706 gn 0.41 t 195s
+rrt_s0 step 750 loss 1.6382 gn 0.40 t 289s
+rrt_s0 step 1000 loss 1.4683 gn 0.34 t 383s
+rrt_s0 step 1250 loss 1.4626 gn 0.33 t 477s
+rrt_s0 step 1500 loss 1.4444 gn 0.34 t 570s
+rrt_s0 step 1750 loss 1.4275 gn 0.32 t 663s
+rrt_s0 step 2000 loss 1.3904 gn 0.37 t 758s
+rrt_s0 step 2250 loss 1.3693 gn 0.33 t 856s
+rrt_s0 step 2500 loss 1.3667 gn 0.31 t 952s
+rrt_s0 step 2750 loss 1.3832 gn 0.35 t 1047s
+rrt_s0 step 2999 loss 1.3847 gn 0.35 t 1145s
+RESULT rrt_s0 params 672640 bpc 1.9422 time 1145

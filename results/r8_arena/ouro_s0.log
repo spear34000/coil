@@ -1,0 +1,14 @@
+ouro_s0 step 0 loss 5.4353 gn 4.56 t 1s
+ouro_s0 step 250 loss 1.7935 gn 0.62 t 132s
+ouro_s0 step 500 loss 1.5509 gn 0.54 t 259s
+ouro_s0 step 750 loss 1.5067 gn 0.49 t 385s
+ouro_s0 step 1000 loss 1.3465 gn 0.39 t 510s
+ouro_s0 step 1250 loss 1.3433 gn 0.53 t 635s
+ouro_s0 step 1500 loss 1.3047 gn 0.41 t 762s
+ouro_s0 step 1750 loss 1.3038 gn 0.54 t 894s
+ouro_s0 step 2000 loss 1.2681 gn 0.43 t 1022s
+ouro_s0 step 2250 loss 1.2492 gn 0.58 t 1154s
+ouro_s0 step 2500 loss 1.2572 gn 0.41 t 1283s
+ouro_s0 step 2750 loss 1.2577 gn 0.41 t 1423s
+ouro_s0 step 2999 loss 1.2644 gn 0.42 t 1565s
+RESULT ouro_s0 params 640001 bpc 1.9564 time 1565
