@@ -8,6 +8,9 @@ p = argparse.ArgumentParser()
 p.add_argument("--name", required=True)
 p.add_argument("--kind", default="coil")
 p.add_argument("--n_layers", type=int, default=6)
+p.add_argument("--n_pre", type=int, default=1, help="looped kinds: unique prelude blocks")
+p.add_argument("--n_core", type=int, default=1, help="looped kinds: blocks in the shared core (one loop = all of them)")
+p.add_argument("--n_post", type=int, default=1, help="looped kinds: unique coda blocks")
 p.add_argument("--R", type=int, default=4)
 p.add_argument("--Rmin", type=int, default=2)
 p.add_argument("--Rmax", type=int, default=6)
@@ -70,6 +73,7 @@ def batch(src, bs, rng):
 
 
 model = LM(len(chars), d=a.d, ctx=a.ctx, kind=a.kind, n_layers=a.n_layers, R=a.R,
+           n_pre=a.n_pre, n_core=a.n_core, n_post=a.n_post,
            Rmin=a.Rmin, Rmax=a.Rmax, kv_share=bool(a.kv_share), damp=bool(a.damp),
            modulate=bool(a.modulate), inject=a.inject, cr=a.cr, cr_rho=a.cr_rho, inject_init=a.inject_init,
            inject_decay=a.inject_decay, mlp_act=a.mlp_act, mlp_topk=a.mlp_topk, lora_rank=a.lora_rank,

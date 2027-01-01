@@ -1,0 +1,14 @@
+coil_plus2_mlr04_s0 step 0 loss 7.3057 gn 4.89 t 1s
+coil_plus2_mlr04_s0 step 250 loss 2.4682 gn 0.63 t 212s
+coil_plus2_mlr04_s0 step 500 loss 2.1951 gn 0.55 t 431s
+coil_plus2_mlr04_s0 step 750 loss 2.1730 gn 0.53 t 775s
+coil_plus2_mlr04_s0 step 1000 loss 1.9593 gn 0.71 t 1109s
+coil_plus2_mlr04_s0 step 1250 loss 1.9672 gn 0.45 t 1450s
+coil_plus2_mlr04_s0 step 1500 loss 1.9413 gn 0.47 t 1773s
+coil_plus2_mlr04_s0 step 1750 loss 1.9193 gn 0.37 t 2032s
+coil_plus2_mlr04_s0 step 2000 loss 1.8653 gn 0.44 t 2287s
+coil_plus2_mlr04_s0 step 2250 loss 1.8313 gn 0.40 t 2541s
+coil_plus2_mlr04_s0 step 2500 loss 1.8507 gn 0.42 t 2796s
+coil_plus2_mlr04_s0 step 2750 loss 1.8536 gn 0.43 t 3049s
+coil_plus2_mlr04_s0 step 2999 loss 1.8670 gn 0.42 t 3296s
+RESULT coil_plus2_mlr04_s0 params 672688 bpc 1.9862 time 3296

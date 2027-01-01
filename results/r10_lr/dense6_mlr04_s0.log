@@ -1,0 +1,14 @@
+dense6_mlr04_s0 step 0 loss 5.5314 gn 5.32 t 1s
+dense6_mlr04_s0 step 250 loss 1.9173 gn 0.43 t 119s
+dense6_mlr04_s0 step 500 loss 1.7257 gn 0.47 t 276s
+dense6_mlr04_s0 step 750 loss 1.7050 gn 0.62 t 512s
+dense6_mlr04_s0 step 1000 loss 1.5497 gn 0.47 t 877s
+dense6_mlr04_s0 step 1250 loss 1.5348 gn 0.47 t 1136s
+dense6_mlr04_s0 step 1500 loss 1.5137 gn 0.39 t 1404s
+dense6_mlr04_s0 step 1750 loss 1.4873 gn 0.35 t 1668s
+dense6_mlr04_s0 step 2000 loss 1.4493 gn 0.38 t 1870s
+dense6_mlr04_s0 step 2250 loss 1.4159 gn 0.34 t 2056s
+dense6_mlr04_s0 step 2500 loss 1.4196 gn 0.36 t 2242s
+dense6_mlr04_s0 step 2750 loss 1.4190 gn 0.36 t 2427s
+dense6_mlr04_s0 step 2999 loss 1.4148 gn 0.34 t 2612s
+RESULT dense6_mlr04_s0 params 1230464 bpc 1.9913 time 2612

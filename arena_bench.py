@@ -23,7 +23,8 @@ for jf in sorted(glob.glob(os.path.join(a.runs, "*.json"))):
     if not os.path.exists(pt):
         continue
     j = json.load(open(jf)); g = j["args"]
-    kw = dict(d=g["d"], ctx=g["ctx"], kind=g["kind"], n_layers=g["n_layers"], R=g["R"], Rmin=g["Rmin"],
+    kw = dict(d=g["d"], ctx=g["ctx"], kind=g["kind"], n_layers=g["n_layers"], R=g["R"],
+              n_pre=g.get("n_pre", 1), n_core=g.get("n_core", 1), n_post=g.get("n_post", 1), Rmin=g["Rmin"],
               Rmax=g["Rmax"], kv_share=bool(g["kv_share"]), damp=bool(g["damp"]), modulate=bool(g["modulate"]),
               inject=g["inject"], inject_init=g.get("inject_init", 0.0), mlp_act=g.get("mlp_act", "gelu"),
               lora_rank=g.get("lora_rank", 4), coil_lora=bool(g.get("coil_lora", 0)))

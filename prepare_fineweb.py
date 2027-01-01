@@ -56,7 +56,7 @@ def write(path, docs_iter, limit_tokens=None, limit_docs=None):
     final = np.memmap(path, dtype=np.uint16, mode="w+", shape=(n,))
     final[:] = np.memmap(path + ".tmp", dtype=np.uint16, mode="r", shape=(n,))
     final.flush(); os.remove(path + ".tmp")
-    print(f"wrote {path}: {n:,} tokens from {nd:,} docs")
+    print(f"wrote {path}: {n:,} tokens from {nd:,} docs", flush=True)
     return nd
 
 

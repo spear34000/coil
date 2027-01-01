@@ -77,6 +77,31 @@
 
 </details>
 
+### 조기 종료 기준과 같은 연산 격차 점검 (CPU, r10)
+
+**조기 종료 기준 (뇌 구조 B2, `exit_sweep.py`, `results/r10_exit/`)**: 학습된 체크포인트 8개(Coil+와 Coil, d=128과 d=256, 각 2시드)에서 종료 기준 네 가지를 비교했다. 칸의 값은 R=4 고정 대비 bpc 0.005 안을 지키는 가장 싼 설정이다. 표기는 "평균 루프 / 토큰당 블록 통과 수"다. 블록 통과 수는 앞 블록 + 루프 × 코어 + 판정용 출력 × 뒤 블록 + 최종 뒤 블록이고, 출력층 행렬곱은 블록 대비 비율로 더했다. 모두 실측이다.
+
+| 모델 | R=4 고정 | 은닉 변화 (현재 기준) | 엔트로피 (뒤 블록 + 출력층) | 엔트로피 (출력층만) | 연속 예측 KL | 오라클 루프 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Coil+ d=128 | 4 / 6.17 | **3.0 / 5.17** | 도달 못 함 | 도달 못 함 | 2.7 / 8.0~8.1 | 2.9 |
+| Coil d=128 | 4 / 6.17 | **3.0~3.6 / 5.2~5.7** | 도달 못 함 | 도달 못 함 | 3.4 / 9.5 | 3.2 |
+| Coil+ d=256 | 4 / 6.08 | **3.0 / 5.04** | 4.9~5.1 / 12.2~12.8 | 5.6~5.7 / 8.1~8.2 | 2.0~2.2 / 6.3~6.7 | 2.7~2.8 |
+| Coil d=256 | 4 / 6.08 | **2.95 / 5.03** | 5.4 / 13.4 | 5.9~6.0 / 8.4~8.5 | 3.1 / 8.6 | 3.0 |
+
+- 지금 쓰는 기준(은닉 상태의 상대 변화)이 모든 모델에서 가장 싸다. Coil+에서는 오라클과 0.1~0.2루프 차이다. 오라클은 정답을 보고, 토큰마다 전체 깊이의 품질에 처음 닿는 루프를 고른 값이다.
+- 예측 엔트로피("놀람") 기준은 기각한다. 예측이 확신에 차 있어도 루프를 더 돌아야 맞는 토큰이 많아서, 품질을 지키려면 거의 모든 루프를 돈다.
+- 연속 예측 KL 기준은 루프를 가장 적게 쓴다. 하지만 매 루프 뒤 블록과 출력층을 돌려야 해서 블록 수로는 손해다. 어휘 5만의 GPU 설정에서는 출력층이 블록 여러 개 값이라 더 불리하다(추정).
+- 깊이 앙상블(`depth_mix.py`, `results/r10_exit/depth_mix.txt`): 루프별 예측을 섞어도 학습 깊이 R=4에서는 0.0007 이하로 좋아진다(Coil+ 2시드, Coil은 0). R=6에서는 0.006~0.009 좋아지지만, 루프를 너무 돌아 나빠진 만큼을 R=4 수준으로 되찾는 것뿐이다. 토큰마다 가장 좋은 루프를 고르는 오라클은 1.81 bpc지만, 정답을 보고 고른 선택 효과다.
+
+**학습률 점검 (`results/r10_lr/`, seed 0)**: 같은 연산 격차가 튜닝 부족 때문인지 보려고 Muon 학습률을 양쪽으로 훑었다.
+
+| 모델 | 0.01 | 0.02 (기본) | 0.04 |
+| --- | --- | --- | --- |
+| dense 6층 | 1.905 | **1.900** | 1.991 |
+| Coil+ | 1.952 | **1.948** | 1.986 |
+
+두 모델 모두 기본값이 최적이다. 최적끼리의 격차(0.048)도 그대로라서, 격차는 튜닝 문제가 아니다.
+
 ### 루프 수를 바꿔도 버틴다
 
 <picture>
@@ -335,6 +360,9 @@ python decode.py --run runs_wt/wt_coil_cr --val data/wt_val.txt --eps 0,0.1,0.2,
 ./arena.sh coil_plus2_s0 rrt_s0 ouro_s0 mor_s0 huginn_s0 dense3_s0 dense6_s0 loop_s0
 python analyze_arena.py runs_arena
 python arena_bench.py runs_arena --out results/r8_arena/latency.json   # 학습이 끝난 뒤 CPU가 비었을 때
+python exit_sweep.py coil_plus2_s0 coil_s0 --dir runs_arena --out results/r10_exit/exit_sweep.json   # 조기 종료 기준 비교
+python depth_mix.py coil_plus2_s0 coil_s0 --dir runs_arena   # 깊이 앙상블 점검
+./arena.sh dense6_mlr04_s0 coil_plus2_mlr01_s0   # _mlrXX 접미사로 Muon 학습률 0.XX
 
 # 내 CPU의 캐시 절벽 (Core Ultra 7 258V는 L3 12MB라 폭을 작게)
 python bench_cpu.py --threads 4 --dims 256,384,512,768 --out results/bench/my_laptop.json
@@ -407,6 +435,8 @@ decode.py            KV 캐시 토큰 단위 디코더, 조기 종료 지원
 arena.sh             경쟁 구조 아레나 실행 (설정 이름_s시드, 4개 병렬)
 analyze_arena.py     아레나 결과 표 (시드 평균, 깊이 스윕, 조기 종료)
 arena_bench.py       아레나 모델의 배치 1 CPU 지연
+exit_sweep.py        조기 종료 기준 비교 (은닉 변화, 엔트로피, 연속 예측 KL, 오라클)
+depth_mix.py         루프별 예측을 섞는 깊이 앙상블 점검
 bench_cpu.py         배치 1 디코드 캐시 절벽 벤치마크
 bench_sparse.py      희소 MLP 하향 투영 CPU 벤치마크
 bench_gpu.py         GPU 처리량 벤치마크
