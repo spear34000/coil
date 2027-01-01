@@ -18,6 +18,10 @@ cfg() {
     coil_ds)  echo "--kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0 --deep_sup 0.3" ;;
     coil_plus) echo "--kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0 --deep_sup 0.3 --coil_lora 1 --lora_rank 4" ;;
     coil_plus2) echo "--kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0 --deep_sup 0.3 --coil_lora 1 --lora_rank 2" ;;
+    coil256)  echo "--d 256 --kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0" ;;
+    coil_plus256) echo "--d 256 --kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0 --deep_sup 0.3 --coil_lora 1 --lora_rank 4" ;;
+    rrt256)   echo "--d 256 --kind rrt --R 4 --Rmax 4 --elastic 0 --lora_rank 8" ;;
+    dense3_256) echo "--d 256 --kind dense --n_layers 3" ;;
     coil_lora) echo "--kind coil --inject 2 --inject_init 0.5 --elastic_pR 0.5 --R 4 --cr 1.0 --coil_lora 1 --lora_rank 4" ;;
     *) echo "unknown config $1" >&2; exit 1 ;;
   esac
