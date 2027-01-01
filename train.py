@@ -35,6 +35,14 @@ p.add_argument("--opt", default="adamw", choices=["adamw", "muon"])
 p.add_argument("--muon_lr", type=float, default=0.02)
 p.add_argument("--elastic_pR", type=float, default=0.0, help="in elastic mode, probability of training at the target depth R instead of a random depth")
 p.add_argument("--inject_decay", type=float, default=0.65, help="--inject 3: fixed scale inject_init * inject_decay**k at loop k")
+p.add_argument("--lora_rank", type=int, default=4, help="rrt: per-loop LoRA rank")
+p.add_argument("--huginn_bptt", type=int, default=8, help="huginn: backprop through the last k loops")
+p.add_argument("--mor_caps", default="", help="mor: comma-separated training capacities per recursion (default (R-k)/R)")
+p.add_argument("--mor_aux", type=float, default=0.1, help="mor: BCE router aux loss weight")
+p.add_argument("--ouro_beta", type=float, default=0.1, help="ouro: entropy bonus on the exit distribution")
+p.add_argument("--deep_sup", type=float, default=0.0, help="coil: weight of per-loop CE through coda+head")
+p.add_argument("--muon_legacy", type=int, default=0, help="1: send per-loop gain/gate vectors to Muon (runs before 2027-01-01)")
+p.add_argument("--lat", type=int, default=1, help="measure b1 latency at the end (turn off when runs share the CPU)")
 p.add_argument("--phase2_frac", type=float, default=0.0,
                help="two-phase: first (1-f) of steps at fixed depth R with injection and contraction reg off, "
                     "last f with injection gate reset to inject_init, elastic and cr as configured")
@@ -63,26 +71,31 @@ def batch(src, bs, rng):
 model = LM(len(chars), d=a.d, ctx=a.ctx, kind=a.kind, n_layers=a.n_layers, R=a.R,
            Rmin=a.Rmin, Rmax=a.Rmax, kv_share=bool(a.kv_share), damp=bool(a.damp),
            modulate=bool(a.modulate), inject=a.inject, cr=a.cr, cr_rho=a.cr_rho, inject_init=a.inject_init,
-           inject_decay=a.inject_decay, mlp_act=a.mlp_act, mlp_topk=a.mlp_topk)
+           inject_decay=a.inject_decay, mlp_act=a.mlp_act, mlp_topk=a.mlp_topk, lora_rank=a.lora_rank,
+           huginn_bptt=a.huginn_bptt, mor_caps=[float(c) for c in a.mor_caps.split(",")] if a.mor_caps else None,
+           mor_aux=a.mor_aux, ouro_beta=a.ouro_beta, deep_sup=a.deep_sup)
 if a.opt == "muon":
     from coil.muon import Muon, split_params
-    mp, ap = split_params(model)
+    mp, ap = split_params(model, legacy=bool(a.muon_legacy))
     opts = [Muon(mp, lr=a.muon_lr), torch.optim.AdamW(ap, lr=a.lr, weight_decay=0.0, betas=(0.9, 0.95))]
 else:
     opts = [torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.1, betas=(0.9, 0.95))]
 for o in opts:
     for g in o.param_groups: g["base_lr"] = g["lr"]
 rng = np.random.default_rng(a.seed)
+drng = np.random.default_rng(a.seed + 777)  # huginn depth draws, kept apart so batches match other runs
 warm = 100
 log = {"args": vars(a), "params": model.n_params(), "train": []}
 t0 = time.time()
 p2_start = int(round(a.steps * (1 - a.phase2_frac))) if a.phase2_frac > 0 else 0
 if p2_start > 0:
     model.inject_on = False
+    model.cr = 0.0
 for step in range(a.steps):
     in_phase1 = step < p2_start
     if p2_start > 0 and step == p2_start:
         model.inject_on = True
+        model.cr = a.cr
         if hasattr(model, "ib"):
             with torch.no_grad(): model.ib.fill_(a.inject_init)
         print(f"{a.name} phase 2 from step {step}: injection on", flush=True)
@@ -92,14 +105,13 @@ for step in range(a.steps):
     x, y = batch(tr, a.bs, rng)
     if in_phase1:
         R = a.R
+    elif a.kind == "huginn":
+        R = LM.sample_depth(drng, mean=a.R - 1)
     elif a.kind != "dense" and a.elastic:
         R = a.R if random.random() < a.elastic_pR else random.randint(a.Rmin, a.Rmax)
     else:
         R = None
-    logits = model(x, R=R)
-    loss = F.cross_entropy(logits.view(-1, logits.size(-1)), y.view(-1))
-    if a.cr > 0 and not in_phase1:
-        loss = loss + a.cr * model.aux
+    loss = model(x, R=R, targets=y)  # CE + auxiliary terms (contraction reg, MoR router BCE, Ouro exit loss)
     for o in opts: o.zero_grad(set_to_none=True)
     loss.backward()
     gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0).item()
@@ -116,10 +128,14 @@ EV = [batch(va, 64, erng) for _ in range(8)]  # fixed val set 8*64*128 = 65k cha
 
 
 @torch.no_grad()
-def evaluate(R=None, eps=None):
+def evaluate(R=None, eps=None, q=None):
     tot, lu, dl = 0.0, [], None
     for x, y in EV:
-        if eps is None and a.kind != "dense":
+        if q is not None:
+            logits, st = model(x, R=R, exit_q=q); lu.append(st["loops_used"])
+        elif a.kind == "mor":
+            logits, st = model(x, R=R, return_stats=True); lu.append(st["loops_used"])
+        elif eps is None and a.kind != "dense":
             logits, st = model(x, R=R, return_stats=True); dl = st["deltas"]
         elif eps is not None:
             logits, st = model(x, R=R, exit_eps=eps); lu.append(st["loops_used"]); dl = st["deltas"]
@@ -134,15 +150,20 @@ res = {}
 if a.kind == "dense":
     res["bpc"] = evaluate()[0]
 else:
-    res["bpc"] = evaluate(R=a.R)[0]
+    res["bpc"], res["avg_loops"], _ = evaluate(R=a.R)
     res["depth_sweep"] = {}
     for R in [1, 2, 3, 4, 5, 6, 8, 12]:
-        b, _, dl = evaluate(R=R)
-        res["depth_sweep"][R] = {"bpc": b, "deltas": dl}
+        b, lu, dl = evaluate(R=R)
+        res["depth_sweep"][R] = {"bpc": b, "deltas": dl, "avg_loops": lu}
     res["exit"] = {}
-    for eps in [0.1, 0.2, 0.3, 0.4, 0.5, 0.7]:
-        b, lu, _ = evaluate(R=a.Rmax, eps=eps)
-        res["exit"][eps] = {"bpc": b, "avg_loops": lu}
+    if a.kind == "ouro":
+        for q in [0.3, 0.5, 0.7, 0.9]:
+            b, lu, _ = evaluate(R=a.R, q=q)
+            res["exit"][f"q{q}"] = {"bpc": b, "avg_loops": lu}
+    elif a.kind != "mor":
+        for eps in [0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.7]:
+            b, lu, _ = evaluate(R=a.Rmax, eps=eps)
+            res["exit"][eps] = {"bpc": b, "avg_loops": lu}
     if a.kind == "coil" and a.damp:
         res["alpha_mean_per_loop"] = torch.sigmoid(model.a).mean(-1).tolist()
     if hasattr(model, "ib"):
@@ -153,9 +174,11 @@ else:
 # CPU latency: full-seq forward, batch 1 (prefill-like), 1 thread
 torch.set_num_threads(1)
 x1 = EV[0][0][:1]
-with torch.no_grad():
-    for _ in range(3): model(x1)
-    t = time.time(); [model(x1) for _ in range(20)]; lat = (time.time() - t) / 20
+lat = float("nan")
+if a.lat:
+    with torch.no_grad():
+        for _ in range(3): model(x1)
+        t = time.time(); [model(x1) for _ in range(20)]; lat = (time.time() - t) / 20
 act = [b.last_active for b in model.modules() if getattr(b, "last_active", None) is not None]
 res["mlp_active_frac"] = float(np.mean(act)) if act else None
 log.update(res=res, train_time=train_time, fwd_ms_b1=lat * 1000)

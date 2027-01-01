@@ -99,6 +99,7 @@
 | T4 | 캐시 상주 int4 디코드 커널로 실제 tok/s 측정 | Claude Code | 대기 |
 | T5 | Qwen3-0.6B → Coil 변환 + LoRA 증류 회복 곡선 | Claude Code | 대기 |
 | T6 | 노트북에서 Qwen4-35B-A3B 실행, tok/s·메모리 측정, 공개 벤치 일부 재현 | Claude Code | 대기 |
+| A1 | 경쟁 구조 아레나(RRT, Huginn, MoR, Ouro) 대 Coil, CPU WikiText Muon 3,000스텝, 2시드 (`arena.sh`, `results/r8_arena/`) | Claude Code | 진행 중 (Claude Code) |
 
 ### T1. 노트북 캐시 절벽
 

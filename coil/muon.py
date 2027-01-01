@@ -44,10 +44,19 @@ class Muon(torch.optim.Optimizer):
                 p.add_(u, alpha=-g["lr"] * max(1.0, p.size(0) / p.size(1)) ** 0.5)
 
 
-def split_params(model):
-    """2-D hidden matrices -> Muon; embeddings, head, 1-D params -> AdamW."""
+def split_params(model, legacy=False):
+    """2-D hidden matrices -> Muon; embeddings, head, 1-D params -> AdamW.
+
+    Per-loop gains/gates (Coil g1, g2, s, ib, a: tagged _no_muon) are vectors stacked over loops, not matrices,
+    and routers/gates with a single output row are vectors too: both go to AdamW. legacy=True reproduces the
+    runs before 2027-01-01, which sent every 2-D parameter (including the per-loop vectors) to Muon."""
     skip = {id(model.tok.weight), id(model.pos.weight), id(model.head.weight)}
     muon, adam = [], []
     for p in model.parameters():
-        (muon if (p.dim() == 2 and id(p) not in skip) else adam).append(p)
+        if legacy:
+            is_mat = p.dim() == 2 and id(p) not in skip
+        else:
+            is_mat = (p.dim() == 2 and id(p) not in skip and min(p.shape) > 1
+                      and not getattr(p, "_no_muon", False))
+        (muon if is_mat else adam).append(p)
     return muon, adam

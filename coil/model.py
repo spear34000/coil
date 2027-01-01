@@ -11,8 +11,18 @@ Coil additions over a vanilla looped transformer:
   4. Elastic-depth training: R ~ Uniform{Rmin..Rmax} per step
   5. Convergence exit at inference: token stops looping when ||h_k - h_{k-1}|| / ||h_{k-1}|| < eps
   6. (option) First-loop KV sharing: loops k>=2 reuse K,V of loop 1 -> KV cache size independent of R
+
+Arena competitors (same prelude -> shared core x R -> coda topology, re-implemented from the papers):
+  rrt    : Relaxed Recursive Transformer (Bae et al. 2024) - per-loop LoRA on every linear of the shared block
+  huginn : Huginn (Geiping et al. 2025) - random initial state, adapter([s, e]), log-normal-Poisson random depth,
+           truncated backprop through the last k loops
+  mor    : Mixture-of-Recursions (Bae et al. 2025) - expert-choice router per recursion, hierarchical top-k with a
+           capacity schedule in training, sigmoid router with BCE aux loss and threshold 0.5 (causal) at inference
+  ouro   : Ouro / LoopLM (Zhu et al. 2025) - per-loop exit gate, loss = sum_k p_k CE_k - beta * H(p), coda + head
+           applied after every loop, exit when the exit CDF passes q at inference
 """
 import math
+from contextlib import nullcontext
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -30,45 +40,77 @@ class RMSNorm(nn.Module):
         return x * w
 
 
+class LoopLoRA(nn.Module):
+    """Per-loop low-rank delta for one Linear (RRT): y += B_k A_k x. B zero-init -> starts as the shared layer."""
+
+    def __init__(self, n_loops, d_in, d_out, rank):
+        super().__init__()
+        self.A = nn.Parameter(torch.randn(n_loops, rank, d_in) / math.sqrt(d_in))
+        self.B = nn.Parameter(torch.zeros(n_loops, d_out, rank))
+
+    def forward(self, x, k):
+        k = min(k, self.A.shape[0] - 1)
+        return (x @ self.A[k].t()) @ self.B[k].t()
+
+
+def _no_muon(p):
+    p._no_muon = True  # per-loop gains/gates: vectors stacked over loops, not matrices -> AdamW
+    return p
+
+
 class Attention(nn.Module):
-    def __init__(self, d, nh):
+    def __init__(self, d, nh, lora_loops=0, lora_rank=0):
         super().__init__()
         self.nh, self.hd = nh, d // nh
         self.qkv = nn.Linear(d, 3 * d, bias=False)
         self.o = nn.Linear(d, d, bias=False)
+        self.lora = lora_loops > 0
+        if self.lora:
+            self.lqkv = LoopLoRA(lora_loops, d, 3 * d, lora_rank)
+            self.lo = LoopLoRA(lora_loops, d, d, lora_rank)
 
-    def forward(self, x, kv=None):
+    def forward(self, x, kv=None, loop=0):
         B, T, D = x.shape
-        q, k, v = self.qkv(x).split(D, dim=-1)
+        qkv = self.qkv(x)
+        if self.lora:
+            qkv = qkv + self.lqkv(x, loop)
+        q, k, v = qkv.split(D, dim=-1)
         q = q.view(B, T, self.nh, self.hd).transpose(1, 2)
         if kv is None:
             k = k.view(B, T, self.nh, self.hd).transpose(1, 2)
             v = v.view(B, T, self.nh, self.hd).transpose(1, 2)
         else:
             k, v = kv
-        y = F.scaled_dot_product_attention(q, k, v, is_causal=True)
-        return self.o(y.transpose(1, 2).reshape(B, T, D)), (k, v)
+        y = F.scaled_dot_product_attention(q, k, v, is_causal=True).transpose(1, 2).reshape(B, T, D)
+        out = self.o(y)
+        if self.lora:
+            out = out + self.lo(y, loop)
+        return out, (k, v)
 
 
 class Block(nn.Module):
     """Pre-norm block. Optional per-loop modulation (gains + shared-basis low-rank delta on MLP up)."""
 
-    def __init__(self, d, nh, ffn_mult=4, n_loops_mod=0, rank=8, act="gelu", topk=0.0):
+    def __init__(self, d, nh, ffn_mult=4, n_loops_mod=0, rank=8, act="gelu", topk=0.0, lora_loops=0, lora_rank=0):
         super().__init__()
         # brain-inspired sparse firing: act="relu2" gives naturally sparse units; topk>0 keeps only the
         # strongest fraction of MLP units per token (k-winners-take-all, i.e. lateral inhibition)
         self.act, self.topk, self.last_active = act, topk, None
         self.n1, self.n2 = RMSNorm(d), RMSNorm(d)
-        self.attn = Attention(d, nh)
+        self.attn = Attention(d, nh, lora_loops, lora_rank)
         self.up = nn.Linear(d, ffn_mult * d, bias=False)
         self.down = nn.Linear(ffn_mult * d, d, bias=False)
+        self.lora = lora_loops > 0
+        if self.lora:
+            self.lup = LoopLoRA(lora_loops, d, ffn_mult * d, lora_rank)
+            self.ldown = LoopLoRA(lora_loops, ffn_mult * d, d, lora_rank)
         self.n_loops_mod = n_loops_mod
         if n_loops_mod:
-            self.g1 = nn.Parameter(torch.ones(n_loops_mod, d))
-            self.g2 = nn.Parameter(torch.ones(n_loops_mod, d))
+            self.g1 = _no_muon(nn.Parameter(torch.ones(n_loops_mod, d)))
+            self.g2 = _no_muon(nn.Parameter(torch.ones(n_loops_mod, d)))
             self.U = nn.Parameter(torch.randn(ffn_mult * d, rank) / math.sqrt(rank))
             self.V = nn.Parameter(torch.randn(rank, d) / math.sqrt(d))
-            self.s = nn.Parameter(torch.zeros(n_loops_mod, rank))  # zero init -> starts as plain shared block
+            self.s = _no_muon(nn.Parameter(torch.zeros(n_loops_mod, rank)))  # zero init -> starts as plain shared block
 
     def forward(self, x, k=0, kv=None):
         if self.n_loops_mod:
@@ -76,57 +118,78 @@ class Block(nn.Module):
             g1, g2 = self.g1[ki], self.g2[ki]
         else:
             g1 = g2 = None
-        a, kv_out = self.attn(self.n1(x, g1), kv)
+        a, kv_out = self.attn(self.n1(x, g1), kv, loop=k)
         x = x + a
         h = self.n2(x, g2)
         u = self.up(h)
+        if self.lora:
+            u = u + self.lup(h, k)
         if self.n_loops_mod:
             u = u + ((h @ self.V.t()) * self.s[ki]) @ self.U.t()
         a = F.relu(u).square() if self.act == "relu2" else F.gelu(u)
         if self.topk > 0:
-            k = max(1, int(self.topk * a.shape[-1]))
-            thr = a.abs().topk(k, dim=-1).values[..., -1:]
+            nk = max(1, int(self.topk * a.shape[-1]))
+            thr = a.abs().topk(nk, dim=-1).values[..., -1:]
             a = a * (a.abs() >= thr)
         if not self.training:
             self.last_active = (a != 0).float().mean().item()
-        x = x + self.down(a)
+        dn = self.down(a)
+        if self.lora:
+            dn = dn + self.ldown(a, k)
+        x = x + dn
         return x, kv_out
 
 
 class LM(nn.Module):
-    """kind: 'dense' | 'loop' (vanilla) | 'coil'"""
+    """kind: 'dense' | 'loop' (vanilla) | 'coil' | arena: 'rrt' | 'huginn' | 'mor' | 'ouro'"""
+
+    LOOPED = ("loop", "coil", "rrt", "huginn", "mor", "ouro")
 
     def __init__(self, vocab, d=128, nh=4, ctx=128, kind="coil", n_layers=6,
                  n_pre=1, n_core=1, n_post=1, R=4, Rmin=2, Rmax=6, rank=8,
                  kv_share=False, damp=True, modulate=True, inject=True, cr=0.0, cr_rho=0.5, inject_init=0.0,
-                 inject_decay=0.65, mlp_act="gelu", mlp_topk=0.0):
+                 inject_decay=0.65, mlp_act="gelu", mlp_topk=0.0,
+                 lora_rank=4, huginn_bptt=8, mor_caps=None, mor_aux=0.1, ouro_beta=0.1, ouro_q=0.5,
+                 deep_sup=0.0):
         """inject: 0 none | 1 plain h+x | 2 learned per-loop/channel gate (init inject_init)
                    3 fixed schedule h + inject_init*inject_decay**k * x (not learned)
-                   4 normalized h + g_k * RMSNorm(x), g_k learned per loop/channel (init inject_init)"""
+                   4 normalized h + g_k * RMSNorm(x), g_k learned per loop/channel (init inject_init)
+        deep_sup: (coil) weight of the mean per-loop CE through coda + head (Ouro-style deep supervision)"""
         super().__init__()
+        assert kind == "dense" or kind in self.LOOPED, kind
         self.kind, self.R, self.Rmin, self.Rmax = kind, R, Rmin, Rmax
         self.kv_share, self.damp, self.inject = kv_share, damp, int(inject)
         self.inject_on = True  # two-phase training switches injection off for phase 1
         self.cr, self.cr_rho = cr, cr_rho  # contraction regularizer
+        self.huginn_bptt, self.mor_caps, self.mor_aux = huginn_bptt, mor_caps, mor_aux
+        self.ouro_beta, self.ouro_q, self.deep_sup = ouro_beta, ouro_q, deep_sup
         self.aux = torch.zeros(())
         self.tok = nn.Embedding(vocab, d)
         self.pos = nn.Embedding(ctx, d)
+        blk = lambda **kw: Block(d, nh, act=mlp_act, topk=mlp_topk, **kw)
         if kind == "dense":
-            self.layers = nn.ModuleList([Block(d, nh, act=mlp_act, topk=mlp_topk) for _ in range(n_layers)])
+            self.layers = nn.ModuleList([blk() for _ in range(n_layers)])
         else:
             nm = Rmax if (kind == "coil" and modulate) else 0
-            self.pre = nn.ModuleList([Block(d, nh, act=mlp_act, topk=mlp_topk) for _ in range(n_pre)])
-            self.core = nn.ModuleList([Block(d, nh, n_loops_mod=nm, rank=rank, act=mlp_act, topk=mlp_topk) for _ in range(n_core)])
-            self.post = nn.ModuleList([Block(d, nh, act=mlp_act, topk=mlp_topk) for _ in range(n_post)])
+            lora = dict(lora_loops=Rmax, lora_rank=lora_rank) if kind == "rrt" else {}
+            self.pre = nn.ModuleList([blk() for _ in range(n_pre)])
+            self.core = nn.ModuleList([blk(n_loops_mod=nm, rank=rank, **lora) for _ in range(n_core)])
+            self.post = nn.ModuleList([blk() for _ in range(n_post)])
             if kind == "coil" and inject in (2, 4):
                 # learned per-loop, per-channel injection gate; inject_init=0 starts as no injection, 1 as full injection
-                self.ib = nn.Parameter(torch.full((Rmax, d), float(inject_init)))
+                self.ib = _no_muon(nn.Parameter(torch.full((Rmax, d), float(inject_init))))
             if kind == "coil" and inject == 3:
                 sched = [float(inject_init) * float(inject_decay) ** k for k in range(Rmax)]
                 self.register_buffer("isched", torch.tensor(sched), persistent=False)
             if kind == "coil" and damp:
                 # alpha = sigmoid(a); init a=1.0 -> alpha~0.73
-                self.a = nn.Parameter(torch.full((Rmax, d), 1.0))
+                self.a = _no_muon(nn.Parameter(torch.full((Rmax, d), 1.0)))
+            if kind == "huginn":
+                self.adapter = nn.Linear(2 * d, d, bias=False)
+            if kind == "mor":
+                self.router = nn.ModuleList([nn.Linear(d, 1, bias=True) for _ in range(Rmax)])
+            if kind == "ouro":
+                self.gate = nn.Linear(d, 1, bias=True)
         self.nf = RMSNorm(d)
         self.head = nn.Linear(d, vocab, bias=False)
         self.head.weight = self.tok.weight
@@ -136,6 +199,8 @@ class LM(nn.Module):
     def _init(m):
         if isinstance(m, nn.Linear):
             nn.init.normal_(m.weight, std=0.02)
+            if m.bias is not None:
+                nn.init.zeros_(m.bias)
         elif isinstance(m, nn.Embedding):
             nn.init.normal_(m.weight, std=0.02)
 
@@ -143,6 +208,24 @@ class LM(nn.Module):
     def inj_norm(x, eps=1e-6):
         # weightless RMSNorm: the per-loop/channel gate ib already supplies the scale
         return x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + eps)
+
+    # ------------------------------------------------------------------ helpers
+    def mor_cap(self, k, R):
+        """training capacity (fraction of tokens) at recursion k: default linear R/R, (R-1)/R, ..., 1/R"""
+        if self.mor_caps:
+            return self.mor_caps[min(k, len(self.mor_caps) - 1)]
+        return (R - k) / R
+
+    @staticmethod
+    def sample_depth(rng, mean, sigma=0.5, cap=16):
+        """Huginn: tau ~ N(log(mean) - sigma^2/2, sigma), r ~ Poisson(e^tau) + 1 (E[r] = mean + 1)"""
+        tau = rng.normal(math.log(mean) - 0.5 * sigma ** 2, sigma)
+        return int(min(cap, rng.poisson(math.exp(tau)) + 1))
+
+    def readout(self, h):
+        for blk in self.post:
+            h, _ = blk(h)
+        return self.head(self.nf(h))
 
     def core_step(self, h, inj, k, kvs):
         ki = min(k, self.Rmax - 1)
@@ -156,6 +239,8 @@ class LM(nn.Module):
             x = h + self.ib[ki] * self.inj_norm(inj)
         elif self.kind == "coil" and self.inject:
             x = h + inj
+        elif self.kind == "huginn":
+            x = self.adapter(torch.cat([h, inj], dim=-1))
         else:
             x = h
         new_kvs = []
@@ -164,57 +249,127 @@ class LM(nn.Module):
             x, kv = blk(x, k=k, kv=kv_in)
             new_kvs.append(kv)
         if self.kind == "coil" and self.damp:
-            ki = min(k, self.Rmax - 1)
             alpha = torch.sigmoid(self.a[ki])
             x = h + alpha * (x - h)
         return x, new_kvs
 
-    def forward(self, idx, R=None, exit_eps=None, return_stats=False):
+    # ------------------------------------------------------------------ forward
+    def forward(self, idx, R=None, exit_eps=None, return_stats=False, targets=None, exit_q=None):
+        """targets given -> returns the training loss (CE + any auxiliary terms) instead of logits.
+        exit_eps: convergence exit (any looped kind). exit_q: Ouro exit-CDF threshold.
+        MoR always routes (top-k in training, threshold 0.5 at eval)."""
         B, T = idx.shape
         h = self.tok(idx) + self.pos(torch.arange(T, device=idx.device))
         stats = {}
+        aux = []
         if self.kind == "dense":
             for blk in self.layers:
                 h, _ = blk(h)
-        else:
-            for blk in self.pre:
-                h, _ = blk(h)
-            inj = h
-            R = R or self.R
-            shared_kv = None
-            active = torch.ones(B, T, 1, dtype=torch.bool, device=idx.device)
-            loops_used = torch.zeros(B, T, device=idx.device)
-            deltas = []
-            prev_rel = None
-            pen = []
-            for k in range(R):
-                kvs = shared_kv if (self.kv_share and k > 0) else None
+            logits = self.head(self.nf(h))
+            if targets is not None:
+                return F.cross_entropy(logits.view(-1, logits.size(-1)), targets.view(-1))
+            return (logits, stats) if return_stats or exit_eps is not None else logits
+
+        for blk in self.pre:
+            h, _ = blk(h)
+        inj = h
+        R = R or self.R
+        if self.kind == "huginn":
+            if self.training:
+                h = torch.randn_like(inj) * inj.detach().pow(2).mean(-1, keepdim=True).sqrt()
+            else:  # deterministic eval: fixed-seed noise
+                g = torch.Generator(device="cpu").manual_seed(0)
+                h = torch.randn(inj.shape, generator=g).to(inj) * inj.pow(2).mean(-1, keepdim=True).sqrt()
+        shared_kv = None
+        active = torch.ones(B, T, 1, dtype=torch.bool, device=idx.device)
+        loops_used = torch.zeros(B, T, device=idx.device)
+        deltas, pen, prev_rel = [], [], None
+        per_loop_logits, gates = [], []
+        sup = []  # per-loop CE (ouro, coil deep supervision)
+        for k in range(R):
+            kvs = shared_kv if (self.kv_share and k > 0) else None
+            trunc = self.kind == "huginn" and self.training and k < R - self.huginn_bptt
+            with torch.no_grad() if trunc else nullcontext():
                 h_new, kv = self.core_step(h, inj, k, kvs)
-                if self.kv_share and k == 0:
-                    shared_kv = kv
-                if exit_eps is not None:
-                    rel = (h_new - h).norm(dim=-1) / (h.norm(dim=-1) + 1e-6)
-                    deltas.append(rel.mean().item())
-                    h_new = torch.where(active, h_new, h)
-                    loops_used += active.squeeze(-1).float()
-                    active = active & (rel.unsqueeze(-1) >= exit_eps)
-                elif return_stats:
-                    rel = (h_new - h).norm(dim=-1) / (h.norm(dim=-1) + 1e-6)
-                    deltas.append(rel.mean().item())
-                if self.training and self.cr > 0:
-                    rel_t = ((h_new - h).norm(dim=-1) / (h.norm(dim=-1) + 1e-6)).mean()
-                    if prev_rel is not None:
-                        # hinge: want delta_{k+1} <= rho * delta_k  (empirical contraction factor q <= rho)
-                        pen.append(F.relu(rel_t - self.cr_rho * prev_rel.detach()))
-                    prev_rel = rel_t
-                h = h_new
-            self.aux = torch.stack(pen).mean() if pen else torch.zeros(())
-            stats["loops_used"] = loops_used.mean().item() if exit_eps is not None else R
-            stats["deltas"] = deltas
-            for blk in self.post:
-                h, _ = blk(h)
-        logits = self.head(self.nf(h))
-        return (logits, stats) if return_stats or exit_eps is not None else logits
+            if self.kv_share and k == 0:
+                shared_kv = kv
+            if self.kind == "mor":
+                score = self.router[min(k, self.Rmax - 1)](h).squeeze(-1)  # (B,T) logit
+                g = torch.sigmoid(score)
+                elig = active.squeeze(-1)
+                if self.training:
+                    cap = self.mor_cap(k, R)
+                    nsel = max(1, int(math.ceil(cap * T)))
+                    masked = score.detach().masked_fill(~elig, float("-inf"))
+                    top = masked.topk(nsel, dim=-1).indices
+                    sel = torch.zeros_like(elig).scatter_(1, top, True) & elig
+                    if self.mor_aux > 0:
+                        s_aux = self.router[min(k, self.Rmax - 1)](h.detach()).squeeze(-1)
+                        aux.append(self.mor_aux * F.binary_cross_entropy_with_logits(
+                            s_aux[elig], sel[elig].float()))
+                else:
+                    sel = elig & ((g > 0.5) | (k == 0))
+                upd = (sel.float() * g).unsqueeze(-1)
+                h_new = h + upd * (h_new - h)
+                loops_used += sel.float()
+                active = sel.unsqueeze(-1)
+            elif exit_eps is not None:
+                rel = (h_new - h).norm(dim=-1) / (h.norm(dim=-1) + 1e-6)
+                deltas.append(rel.mean().item())
+                h_new = torch.where(active, h_new, h)
+                loops_used += active.squeeze(-1).float()
+                active = active & (rel.unsqueeze(-1) >= exit_eps)
+            elif return_stats:
+                rel = (h_new - h).norm(dim=-1) / (h.norm(dim=-1) + 1e-6)
+                deltas.append(rel.mean().item())
+            if self.training and self.cr > 0:
+                rel_t = ((h_new - h).norm(dim=-1) / (h.norm(dim=-1) + 1e-6)).mean()
+                if prev_rel is not None:
+                    # hinge: want delta_{k+1} <= rho * delta_k  (empirical contraction factor q <= rho)
+                    pen.append(F.relu(rel_t - self.cr_rho * prev_rel.detach()))
+                prev_rel = rel_t
+            h = h_new
+            if self.kind == "ouro":
+                gates.append(torch.sigmoid(self.gate(h).squeeze(-1)))
+                if targets is not None or exit_q is not None:
+                    per_loop_logits.append(self.readout(h))
+            elif self.kind == "coil" and self.deep_sup > 0 and targets is not None and k < R - 1:
+                lg = self.readout(h)
+                sup.append(F.cross_entropy(lg.view(-1, lg.size(-1)), targets.view(-1)))
+        self.aux = torch.stack(pen).mean() if pen else torch.zeros(())
+        stats["loops_used"] = loops_used.mean().item() if (exit_eps is not None or self.kind == "mor") else R
+        stats["deltas"] = deltas
+
+        if self.kind == "ouro" and (targets is not None or exit_q is not None):
+            # exit distribution p_k = lambda_k prod_{j<k}(1 - lambda_j), remaining mass on the last loop
+            lam = torch.stack(gates, -1)  # (B,T,R)
+            lam = torch.cat([lam[..., :-1], torch.ones_like(lam[..., -1:])], -1)
+            surv = torch.cumprod(torch.cat([torch.ones_like(lam[..., :1]), 1 - lam[..., :-1]], -1), -1)
+            p = lam * surv
+            if targets is not None:
+                ce = torch.stack([F.cross_entropy(lg.view(-1, lg.size(-1)), targets.view(-1), reduction="none")
+                                  .view(B, T) for lg in per_loop_logits], -1)
+                ent = -(p * (p + 1e-9).log()).sum(-1)
+                return (p * ce).sum(-1).mean() - self.ouro_beta * ent.mean()
+            # inference: exit at the first loop where the exit CDF >= q
+            cdf = p.cumsum(-1)
+            k_exit = (cdf < exit_q).sum(-1).clamp(max=R - 1)  # (B,T)
+            L = torch.stack(per_loop_logits, -2)  # (B,T,R,V)
+            logits = L.gather(2, k_exit[..., None, None].expand(B, T, 1, L.size(-1))).squeeze(2)
+            stats["loops_used"] = (k_exit.float() + 1).mean().item()
+            return logits, stats
+
+        logits = self.readout(h)
+        if targets is not None:
+            loss = F.cross_entropy(logits.view(-1, logits.size(-1)), targets.view(-1))
+            if sup:
+                loss = loss + self.deep_sup * torch.stack(sup).mean()
+            if self.cr > 0:
+                loss = loss + self.cr * self.aux
+            if aux:
+                loss = loss + torch.stack(aux).sum()
+            return loss
+        return (logits, stats) if return_stats or exit_eps is not None or self.kind == "mor" else logits
 
     def n_params(self):
         return sum(p.numel() for p in self.parameters())
