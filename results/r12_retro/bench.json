@@ -1,0 +1,40 @@
+{
+ "threads": 1,
+ "stores": {
+  "data/retro": {
+   "retriever": "runs_retro/retrA_dense3",
+   "retriever_params": 639872,
+   "retriever_ms_per_byte": 0.02672077971510589,
+   "faiss_ms_per_query": 2.096960262861103
+  },
+  "data/retro_d1": {
+   "retriever": "runs_retro/retrA_dense1",
+   "retriever_params": 246144,
+   "retriever_ms_per_byte": 0.014780613128095865,
+   "faiss_ms_per_query": 2.0415338512975723
+  }
+ },
+ "models": {
+  "base_coilp_s0 R=1": {
+   "ms_per_byte": 0.026486377464607358
+  },
+  "base_coilp_s0 R=4": {
+   "ms_per_byte": 0.05817375495098531
+  },
+  "retro_coilp_s0 R=1": {
+   "ms_per_byte": 0.03081277827732265
+  },
+  "retro_coilp_s0 R=4": {
+   "ms_per_byte": 0.0618915946688503
+  },
+  "retro_coilp_f4_s0 R=1": {
+   "ms_per_byte": 0.03139450564049184
+  },
+  "retro_coilp_f4_s0 R=4": {
+   "ms_per_byte": 0.06261782255023718
+  },
+  "base_dense6_s0 R=None": {
+   "ms_per_byte": 0.043141277274116874
+  }
+ }
+}

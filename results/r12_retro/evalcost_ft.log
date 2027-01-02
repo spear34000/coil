@@ -1,0 +1,6 @@
+nprobe   4 follow:1  searched 0.228 (0.106 ms/byte): retro_coilp_f4_s0 1.9381 knn 1.9389 | retro_coilp_f4_s1 1.9251 knn 1.9260 | retro_coilp_f1_s0 1.7755 knn 1.7720 | retro_coilp_f1_s1 1.7711 knn 1.7688
+nprobe   4 follow:4  searched 0.365 (0.169 ms/byte): retro_coilp_f4_s0 1.7588 knn 1.7557 | retro_coilp_f4_s1 1.7555 knn 1.7535 | retro_coilp_f1_s0 1.7601 knn 1.7489 | retro_coilp_f1_s1 1.7592 knn 1.7489
+nprobe   8 follow:1  searched 0.228 (0.152 ms/byte): retro_coilp_f4_s0 1.9367 knn 1.9374 | retro_coilp_f4_s1 1.9249 knn 1.9258 | retro_coilp_f1_s0 1.7736 knn 1.7705 | retro_coilp_f1_s1 1.7697 knn 1.7673
+nprobe   8 follow:4  searched 0.365 (0.243 ms/byte): retro_coilp_f4_s0 1.7574 knn 1.7543 | retro_coilp_f4_s1 1.7540 knn 1.7519 | retro_coilp_f1_s0 1.7589 knn 1.7475 | retro_coilp_f1_s1 1.7581 knn 1.7477
+nprobe  32 follow:1  searched 0.228 (0.566 ms/byte): retro_coilp_f4_s0 1.9362 knn 1.9370 | retro_coilp_f4_s1 1.9237 knn 1.9246 | retro_coilp_f1_s0 1.7734 knn 1.7700 | retro_coilp_f1_s1 1.7694 knn 1.7671
+nprobe  32 follow:4  searched 0.365 (0.907 ms/byte): retro_coilp_f4_s0 1.7570 knn 1.7538 | retro_coilp_f4_s1 1.7538 knn 1.7517 | retro_coilp_f1_s0 1.7586 knn 1.7473 | retro_coilp_f1_s1 1.7578 knn 1.7474
