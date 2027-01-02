@@ -51,7 +51,7 @@ p.add_argument("--phase2_frac", type=float, default=0.0,
                help="two-phase: first (1-f) of steps at fixed depth R with injection and contraction reg off, "
                     "last f with injection gate reset to inject_init, elastic and cr as configured")
 p.add_argument("--neuromod", type=int, default=0,
-               help="coil: B6 per-token, per-loop gain on the damped core update (0 off = unchanged code path)")
+               help="coil: B6 per-token, per-loop gain on the damped core update (0 off = unchanged code path, 2: ablation, one scalar per loop without context)")
 a = p.parse_args()
 
 torch.set_num_threads(a.threads)

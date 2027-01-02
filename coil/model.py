@@ -160,7 +160,8 @@ class LM(nn.Module):
                        sees the whole sequence. <1 keeps the extra LM-head cost down at large vocab.
         neuromod: (coil, damp) B6 neuromodulation: per-token, per-loop scalar gain on the damped core update,
                   gamma_k(h) = 1 + tanh(w_k . RMSNorm(h) + b_k) from the position's own state (causal),
-                  w_k, b_k zero-init -> gamma = 1 (identical to the plain model at init)."""
+                  w_k, b_k zero-init -> gamma = 1 (identical to the plain model at init).
+                  2: ablation without context, gamma_k = 1 + tanh(b_k)."""
         super().__init__()
         assert kind == "dense" or kind in self.LOOPED, kind
         self.kind, self.R, self.Rmin, self.Rmax = kind, R, Rmin, Rmax
@@ -194,7 +195,8 @@ class LM(nn.Module):
                 self.a = _no_muon(nn.Parameter(torch.full((Rmax, d), 1.0)))
             if self.neuromod:
                 assert kind == "coil" and damp, "neuromod gates the damped coil update"
-                self.nm_w = _no_muon(nn.Parameter(torch.zeros(Rmax, d)))
+                if self.neuromod == 1:
+                    self.nm_w = _no_muon(nn.Parameter(torch.zeros(Rmax, d)))
                 self.nm_b = nn.Parameter(torch.zeros(Rmax))
             if kind == "huginn":
                 self.adapter = nn.Linear(2 * d, d, bias=False)
@@ -241,7 +243,10 @@ class LM(nn.Module):
 
     def nm_gain(self, h, ki):
         """B6: context-dependent global gain (B,T,1) in (0, 2), from each position's own loop-input state"""
-        g = 1 + torch.tanh(self.inj_norm(h) @ self.nm_w[ki] + self.nm_b[ki])
+        if self.neuromod == 2:  # ablation: the same gain without context, one learned scalar per loop
+            g = (1 + torch.tanh(self.nm_b[ki])).expand(h.shape[:-1])
+        else:
+            g = 1 + torch.tanh(self.inj_norm(h) @ self.nm_w[ki] + self.nm_b[ki])
         if self.nm_log is not None:
             self.nm_log.append([g.mean().item(), g.std().item(), g.min().item(), g.max().item()])
         return g.unsqueeze(-1)
