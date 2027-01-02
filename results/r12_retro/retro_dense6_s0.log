@@ -1,0 +1,14 @@
+retro_dense6_s0 step 0 loss 5.4640 gn 6.10 t 1s T/median 1.00 |g| 0.500
+retro_dense6_s0 step 250 loss 1.3845 gn 0.80 t 184s T/median 0.80 |g| 0.467
+retro_dense6_s0 step 500 loss 1.2551 gn 0.61 t 365s T/median 0.70 |g| 0.474
+retro_dense6_s0 step 750 loss 1.2678 gn 0.54 t 545s T/median 0.67 |g| 0.490
+retro_dense6_s0 step 1000 loss 1.2918 gn 0.38 t 715s T/median 0.65 |g| 0.506
+retro_dense6_s0 step 1250 loss 1.2719 gn 0.37 t 885s T/median 0.63 |g| 0.519
+retro_dense6_s0 step 1500 loss 1.2262 gn 0.27 t 1059s T/median 0.61 |g| 0.530
+retro_dense6_s0 step 1750 loss 1.2516 gn 0.33 t 1235s T/median 0.60 |g| 0.537
+retro_dense6_s0 step 2000 loss 1.2046 gn 0.30 t 1389s T/median 0.58 |g| 0.542
+retro_dense6_s0 step 2250 loss 1.2173 gn 0.30 t 1547s T/median 0.58 |g| 0.544
+retro_dense6_s0 step 2500 loss 1.1771 gn 0.27 t 1725s T/median 0.57 |g| 0.545
+retro_dense6_s0 step 2750 loss 1.2552 gn 0.31 t 1895s T/median 0.57 |g| 0.546
+retro_dense6_s0 step 2999 loss 1.2184 gn 0.31 t 2081s T/median 0.56 |g| 0.546
+RESULT retro_dense6_s0 params 1230464+769 bpc 1.7485 (novel 1.7629) +kNN-LM 1.7449 (lam 0.1) | shuffled 6.4103 none 4.5656 time 2081s
