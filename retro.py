@@ -78,9 +78,18 @@ pc.add_argument("runs", nargs="+")
 pc.add_argument("--nprobe_list", default="4,8,16,32")
 pc.add_argument("--policies", default="stride:1,stride:2,follow:1,follow:2,follow:4,follow:8,follow:16",
                 help="stride:s = search every s bytes and advance all pointers; follow:v = advance each pointer only while the memory byte after it matches the actual next byte, search again when fewer than v pointers are left")
+pc.add_argument("--index", default="A.index", help="index file in the store (retro.py reindex writes A_<variant>.index)")
+pc.add_argument("--hnsw", type=int, default=0, help="M > 0: replace the flat coarse quantizer by an HNSW graph over the same centroids")
+pc.add_argument("--ef", type=int, default=64, help="HNSW efSearch")
 pc.add_argument("--dir", default="runs_retro")
 pc.add_argument("--res", default="results/r12_retro")
 pc.add_argument("--out", default="results/r12_retro/evalcost.json")
+pr = sub.add_parser("reindex")
+pr.add_argument("--train_data", default="data/wt_train.txt")
+pr.add_argument("--val_data", default="data/wt_val.txt")
+pr.add_argument("--store", default="data/retro")
+pr.add_argument("--threads", type=int, default=4)
+pr.add_argument("--variants", default="pq32x4fs,pq16x4fs", help="pq<M>x4fs: IVF-PQ fast-scan, M 4-bit codes per key")
 pt = sub.choices["train"]
 pt.add_argument("--name", required=True)
 pt.add_argument("--mode", default="retro", choices=["retro", "none"])
@@ -483,6 +492,45 @@ def bench():
 
 
 
+def reindex():
+    """rebuild the memory index in other formats from one pass over the memory's keys, keeping the coarse
+    centroids of A.index (same inverted lists): IVF-PQ fast-scan (4-bit codes, SIMD list scan)"""
+    meta = json.load(open(os.path.join(a.store, "meta.json")))
+    ctx, nA = meta["ctx"], meta["A_bytes"]
+    m, j = load_run(os.path.dirname(meta["retriever"]), os.path.basename(meta["retriever"]))
+    R, d = j["args"]["R"], j["args"]["d"]
+    base = faiss.read_index(os.path.join(a.store, "A.index")); ivf = faiss.extract_index_ivf(base)
+    nlist = ivf.nlist; cent = ivf.quantizer.reconstruct_n(0, nlist); del base, ivf
+    starts, lo = window_starts(nA, ctx)
+    nsamp = int(np.searchsorted(starts, 40 * nlist)) + 1
+    Ks = np.concatenate([features(m, torch.from_numpy(np.stack([tr[s:s + ctx] for s in starts[c:c + 256]])
+                                                      .astype(np.int64)), R)[0].numpy().reshape(-1, d)
+                         for c in range(0, nsamp, 256)]).astype(np.float32)
+    idxs, qs = {}, []
+    for v in a.variants.split(","):
+        M = int(v[2:v.index("x")]); q = faiss.IndexFlatL2(d); q.add(cent); qs.append(q)
+        idx = faiss.IndexIVFPQFastScan(q, d, nlist, M, 4); idx.own_fields = False
+        t = time.time(); idx.train(Ks); idxs[v] = idx
+        print(f"{v}: trained in {time.time() - t:.0f}s", flush=True)
+    del Ks
+    t0 = time.time(); buf = []; nk = 0
+    for c in range(0, len(starts), 256):
+        st, l = starts[c:c + 256], lo[c:c + 256]
+        z = features(m, torch.from_numpy(np.stack([tr[s:s + ctx] for s in st]).astype(np.int64)), R)[0].numpy()
+        buf.append(np.concatenate([z[i, l[i]:] for i in range(len(st))]).astype(np.float32))
+        if sum(len(b) for b in buf) >= 1_000_000 or c + 256 >= len(starts):
+            kz = np.concatenate(buf); buf = []
+            for idx in idxs.values():
+                idx.add(kz)
+            nk += len(kz)
+            if (nk // 1_000_000) % 5 == 0:
+                print(f"  {nk:,} keys  {time.time() - t0:.0f}s", flush=True)
+    assert nk == starts[-1] + ctx, nk
+    for v, idx in idxs.items():
+        faiss.write_index(idx, os.path.join(a.store, f"A_{v}.index"))
+    print(f"done: {nk:,} keys into {list(idxs)} in {time.time() - t0:.0f}s", flush=True)
+
+
 def sparse(I, D, s):
     """search only at every s-th position of a window; in between, follow the pointers: position t reuses the
     neighbours found at b = t - t % s, each advanced by t - b bytes in the memory text (RetoMaton-style)"""
@@ -516,7 +564,12 @@ def evalcost():
     ctx = meta["ctx"]
     m, j = load_run(os.path.dirname(meta["retriever"]), os.path.basename(meta["retriever"]))
     R, d = j["args"]["R"], j["args"]["d"]
-    idx = faiss.read_index(os.path.join(a.store, "A.index"))
+    idx = faiss.read_index(os.path.join(a.store, a.index))
+    if a.hnsw:
+        ivf = faiss.extract_index_ivf(idx)
+        hq = faiss.IndexHNSWFlat(ivf.d, a.hnsw); hq.hnsw.efConstruction = 200
+        hq.add(ivf.quantizer.reconstruct_n(0, ivf.nlist)); hq.hnsw.efSearch = a.ef
+        ivf.quantizer = hq; ivf.own_fields = False; keep = hq  # noqa: F841 (the index does not own it)
     Z, XY = {}, {}
     for tag in ("ev", "fit"):
         st = np.array(meta["val_starts"][tag]); XY[tag] = windows(va, st, ctx)
@@ -532,7 +585,7 @@ def evalcost():
             enc.load_state_dict(sd["enc"]); enc.eval()
         models[name] = (model, enc, g)
     base_lp = {}  # a model without retrieval: log-probs do not depend on the neighbours
-    out = {"store": a.store, "grid": {}}
+    out = {"store": a.store, "index": a.index, "hnsw": a.hnsw, "ef": a.ef, "grid": {}}
     for npb in (int(v) for v in a.nprobe_list.split(",")):
         idx.nprobe = npb
         faiss.omp_set_num_threads(1)
@@ -568,4 +621,4 @@ def evalcost():
             json.dump(out, open(a.out, "w"), indent=1)
 
 
-{"prep": prep, "train": train, "evalmem": evalmem, "bench": bench, "evalcost": evalcost}[a.cmd]()
+{"prep": prep, "train": train, "evalmem": evalmem, "bench": bench, "evalcost": evalcost, "reindex": reindex}[a.cmd]()
