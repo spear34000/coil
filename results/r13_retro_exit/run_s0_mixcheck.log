@@ -1,0 +1,15 @@
+retro_coilp_s0: R=4 json 1.7550 LM.forward 1.7550 here 1.7550 | exit 0.1: LM.forward 1.7550/4.029 here 1.7550/4.029
+  fixed R1 1.7645 R2 1.7563 R3 1.7545 R4 1.7550 R5 1.7559 R6 1.7569
+  signal vs depth gain (spearman): vote:-0.022 d0:-0.005
+  vote_rlo1_rhi4: 0.25:1.7564/3.25 0.5:1.7599/2.50 0.75:1.7649/1.75
+  d0_rlo1_rhi4: 0.25:1.7605/3.25 0.5:1.7640/2.50 0.75:1.7648/1.75
+  random_rlo1_rhi4: 0.25:1.7603/3.25 0.5:1.7642/2.50 0.75:1.7655/1.75
+  oracle_rlo1_rhi4: 0.25:1.7134/3.25 0.5:1.7108/2.50 0.75:1.7122/1.75
+  vote_rlo2_rhi4: 0.25:1.7550/3.50 0.5:1.7554/3.00 0.75:1.7561/2.50
+  d0_rlo2_rhi4: 0.25:1.7556/3.50 0.5:1.7562/3.00 0.75:1.7562/2.50
+  random_rlo2_rhi4: 0.25:1.7557/3.50 0.5:1.7563/3.00 0.75:1.7564/2.50
+  oracle_rlo2_rhi4: 0.25:1.7309/3.50 0.5:1.7297/3.00 0.75:1.7307/2.50
+  hybrid: 
+  within 0.002 of 1.7550: fixed:2.00 rel_cap6:- rel_cap4:- hybrid:- vote_rlo1_rhi4:3.25 d0_rlo1_rhi4:4.00 random_rlo1_rhi4:4.00 oracle_rlo1_rhi4:1.75 vote_rlo2_rhi4:2.50 d0_rlo2_rhi4:2.50 random_rlo2_rhi4:2.50 oracle_rlo2_rhi4:2.50
+  within 0.005 of 1.7550: fixed:2.00 rel_cap6:- rel_cap4:- hybrid:- vote_rlo1_rhi4:2.50 d0_rlo1_rhi4:4.00 random_rlo1_rhi4:4.00 oracle_rlo1_rhi4:1.75 vote_rlo2_rhi4:2.50 d0_rlo2_rhi4:2.50 random_rlo2_rhi4:2.50 oracle_rlo2_rhi4:2.50
+  done retro_coilp_s0 in 403s
