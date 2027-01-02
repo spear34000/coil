@@ -46,6 +46,8 @@ p.add_argument("--ouro_beta", type=float, default=0.1, help="ouro: entropy bonus
 p.add_argument("--deep_sup", type=float, default=0.0, help="coil: weight of per-loop CE through coda+head")
 p.add_argument("--coil_lora", type=int, default=0, help="coil: add per-loop LoRA (rank --lora_rank) on the core")
 p.add_argument("--muon_legacy", type=int, default=0, help="1: send per-loop gain/gate vectors to Muon (runs before 2027-01-01)")
+p.add_argument("--fw_heads", type=int, default=0,
+               help="looped kinds: shared-core heads replaced by decayed fast-weight (retention) heads")
 p.add_argument("--lat", type=int, default=1, help="measure b1 latency at the end (turn off when runs share the CPU)")
 p.add_argument("--phase2_frac", type=float, default=0.0,
                help="two-phase: first (1-f) of steps at fixed depth R with injection and contraction reg off, "
@@ -78,7 +80,8 @@ model = LM(len(chars), d=a.d, ctx=a.ctx, kind=a.kind, n_layers=a.n_layers, R=a.R
            modulate=bool(a.modulate), inject=a.inject, cr=a.cr, cr_rho=a.cr_rho, inject_init=a.inject_init,
            inject_decay=a.inject_decay, mlp_act=a.mlp_act, mlp_topk=a.mlp_topk, lora_rank=a.lora_rank,
            huginn_bptt=a.huginn_bptt, mor_caps=[float(c) for c in a.mor_caps.split(",")] if a.mor_caps else None,
-           mor_aux=a.mor_aux, ouro_beta=a.ouro_beta, deep_sup=a.deep_sup, coil_lora=bool(a.coil_lora))
+           mor_aux=a.mor_aux, ouro_beta=a.ouro_beta, deep_sup=a.deep_sup, coil_lora=bool(a.coil_lora),
+           fw_heads=a.fw_heads)
 if a.opt == "muon":
     from coil.muon import Muon, split_params
     mp, ap = split_params(model, legacy=bool(a.muon_legacy))
