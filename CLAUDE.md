@@ -113,7 +113,7 @@
 | H1 | B6 신경조절: 토큰·루프별로 은닉 상태에서 예측한 게인을 공유 블록 갱신에 곱함(`--neuromod`), Coil+ 2시드 3,000스텝 (`results/r13_neuromod/`) | Claude Code (서브에이전트) | 진행 중 (Claude Code) |
 | H2 | B4 빠른 가중치: 공유 블록 헤드 4개 중 2개를 감쇠 선형 주의(RetNet식 retention, KV 캐시 없음)로 교체(`--fw_heads 2`), 2시드 (`results/r13_fastweights/`) | Claude Code (서브에이전트) | 진행 중 (Claude Code) |
 | H3 | B5 기억 통합: dense6(1.901)을 Coil+에 증류(CE+KL, α=0.5, `--distill`), 같은 연산 격차 0.043 중 얼마를 줄이나, 2시드 (`results/r13_distill/`) | Claude Code (서브에이전트) | 진행 중 (Claude Code) |
-| H4 | 검색 이웃 × 적응 깊이: 이웃이 있으면 루프가 빨리 수렴하나, 이웃의 확신도로 조기 종료하면 싼가, 기존 RETRO 체크포인트 평가만 2시드 (`results/r13_retro_exit/`) | Claude Code (서브에이전트) | 진행 중 (Claude Code) |
+| H4 | 검색 이웃 × 적응 깊이: 이웃이 있으면 루프가 빨리 수렴하나, 이웃의 확신도로 조기 종료하면 싼가, 기존 RETRO 체크포인트 평가만 2시드 (`results/r13_retro_exit/`) | Claude Code (서브에이전트) | 완료: 이웃이 있으면 깊이 이득이 작아(R=1→4 0.010, 이웃 없으면 0.063) 고정 R=2로 R=4 대비 +0.002에 루프 절반. 이웃 확신도(투표·최근접 거리·살아 있는 포인터)로 토큰별 루프를 주는 건 고정 깊이보다 나빠 기각. 은닉 변화 종료도 사실상 전역 깊이 선택 |
 | A1 | 경쟁 구조 아레나(RRT, Huginn, MoR, Ouro) 대 Coil, CPU WikiText Muon 3,000스텝, 2시드 (`arena.sh`, `results/r8_arena/`) | Claude Code | 완료: Coil+(LoRA r=2 + 심층 감독) 평균 1.944로 같은 파라미터급 1위, RRT 1.948과는 시드 오차 안 동률, 깊이 강건성·조기 종료는 Coil+ 우위. 같은 연산 dense6 1.901에는 0.043 패 |
 
 ### T1. 노트북 캐시 절벽
