@@ -1,0 +1,10 @@
+memory: 29,999,936 keys from the first 30,000,000 bytes, nlist 10954, 1886s
+  B windows 0/93,750 (chunk 0/367)  18s
+  B windows 8,192/93,750 (chunk 32/367)  577s
+  B windows 16,384/93,750 (chunk 64/367)  1196s
+  B windows 24,576/93,750 (chunk 96/367)  1841s
+  B windows 32,768/93,750 (chunk 128/367)  2441s
+  B windows 40,960/93,750 (chunk 160/367)  3032s
+  B windows 49,152/93,750 (chunk 192/367)  3616s
+  B windows 57,344/93,750 (chunk 224/367)  4215s
+  B windows 65,536/93,750 (chunk 256/367)  4865s

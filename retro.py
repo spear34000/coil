@@ -58,6 +58,26 @@ pe.add_argument("--extra", default="4.2e7:6.0115e7", help="lo:hi bytes of the tr
 pe.add_argument("--dir", default="runs_retro")
 pe.add_argument("--res", default="results/r12_retro")
 pe.add_argument("--out", default="results/r12_retro/evalmem.json")
+pb = sub.add_parser("bench")
+pb.add_argument("--train_data", default="data/wt_train.txt")
+pb.add_argument("--val_data", default="data/wt_val.txt")
+pb.add_argument("--stores", default="data/retro,data/retro_d1")
+pb.add_argument("--runs", default="base_coilp_s0,retro_coilp_s0,base_dense6_s0")
+pb.add_argument("--dir", default="runs_retro")
+pb.add_argument("--res", default="results/r12_retro")
+pb.add_argument("--n", type=int, default=64, help="validation windows timed (x 128 queries)")
+pb.add_argument("--out", default="results/r12_retro/bench.json")
+pc = sub.add_parser("evalcost")
+pc.add_argument("--train_data", default="data/wt_train.txt")
+pc.add_argument("--val_data", default="data/wt_val.txt")
+pc.add_argument("--store", default="data/retro")
+pc.add_argument("--threads", type=int, default=4)
+pc.add_argument("runs", nargs="+")
+pc.add_argument("--nprobe_list", default="4,8,16,32")
+pc.add_argument("--strides", default="1,2,4,8,16")
+pc.add_argument("--dir", default="runs_retro")
+pc.add_argument("--res", default="results/r12_retro")
+pc.add_argument("--out", default="results/r12_retro/evalcost.json")
 pt = sub.choices["train"]
 pt.add_argument("--name", required=True)
 pt.add_argument("--mode", default="retro", choices=["retro", "none"])
@@ -405,4 +425,103 @@ def evalmem():
         json.dump(out, open(a.out, "w"), indent=1)
 
 
-{"prep": prep, "train": train, "evalmem": evalmem}[a.cmd]()
+
+def bench():
+    """1 thread, same windows: ms per byte for each store's retriever forward and faiss search, and for the models"""
+    torch.set_num_threads(1); faiss.omp_set_num_threads(1)
+    out = {"threads": 1, "stores": {}, "models": {}}
+    st0 = None
+    for store in a.stores.split(","):
+        meta = json.load(open(os.path.join(store, "meta.json")))
+        st0 = np.array(meta["val_starts"]["ev"][:a.n]); x = windows(va, st0, meta["ctx"])[0]
+        m, j = load_run(os.path.dirname(meta["retriever"]), os.path.basename(meta["retriever"]))
+        idx = faiss.read_index(os.path.join(store, "A.index")); idx.nprobe = meta["nprobe"]
+        features(m, x[:8], j["args"]["R"])
+        t = time.time(); z = features(m, x, j["args"]["R"])[0].numpy().reshape(-1, j["args"]["d"]).astype(np.float32)
+        tf = time.time() - t
+        t = time.time(); idx.search(z, meta["k"]); ts = time.time() - t
+        out["stores"][store] = {"retriever": meta["retriever"], "retriever_params": j["params"],
+                                "retriever_ms_per_byte": 1000 * tf / len(z), "faiss_ms_per_query": 1000 * ts / len(z)}
+        print(store, out["stores"][store], flush=True)
+        del idx
+    meta = json.load(open(os.path.join(a.stores.split(",")[0], "meta.json")))
+    x = windows(va, st0, meta["ctx"])[0]; I = np.load(os.path.join(a.stores.split(",")[0], "ev_I.npy"))[:a.n]
+    D = np.load(os.path.join(a.stores.split(",")[0], "ev_D.npy"))[:a.n]
+    for name in a.runs.split(","):
+        g = argparse.Namespace(**json.load(open(os.path.join(a.res, name + ".json")))["args"])
+        model, enc = make_model(g, meta["median_d0"])
+        sd = torch.load(os.path.join(a.dir, name + ".pt"), map_location="cpu")
+        model.load_state_dict(sd["model"]); model.eval()
+        if enc is not None:
+            enc.load_state_dict(sd["enc"]); enc.eval()
+        for R in ([None] if g.kind == "dense" else [1, 4]):
+            logprobs(model, enc, x[:8], I[:8], D[:8], R, tr, g.m)
+            t = time.time(); logprobs(model, enc, x, I, D, R, tr, g.m); tm = time.time() - t
+            out["models"][f"{name} R={R}"] = {"ms_per_byte": 1000 * tm / x.numel()}
+            print(name, R, out["models"][f"{name} R={R}"], flush=True)
+    json.dump(out, open(a.out, "w"), indent=1)
+
+
+
+def sparse(I, D, s):
+    """search only at every s-th position of a window; in between, follow the pointers: position t reuses the
+    neighbours found at b = t - t % s, each advanced by t - b bytes in the memory text (RetoMaton-style)"""
+    T = I.shape[1]; b = (np.arange(T) // s) * s
+    return I[:, b, :] + (np.arange(T) - b)[None, :, None].astype(I.dtype), D[:, b, :]
+
+
+def evalcost():
+    """search cost vs quality at test time, no retraining: nprobe (IVF lists scanned per search) x stride (search
+    every s bytes, follow pointers in between). faiss time is measured on 1 thread."""
+    meta = json.load(open(os.path.join(a.store, "meta.json")))
+    ctx = meta["ctx"]
+    m, j = load_run(os.path.dirname(meta["retriever"]), os.path.basename(meta["retriever"]))
+    R, d = j["args"]["R"], j["args"]["d"]
+    idx = faiss.read_index(os.path.join(a.store, "A.index"))
+    Z, XY = {}, {}
+    for tag in ("ev", "fit"):
+        st = np.array(meta["val_starts"][tag]); XY[tag] = windows(va, st, ctx)
+        Z[tag] = features(m, XY[tag][0], R)[0].numpy().reshape(-1, d).astype(np.float32)
+    seen = seen_mask(np.unique(window_hashes(tr[:meta["A_bytes"]])), va, np.array(meta["val_starts"]["ev"]), ctx)
+    models = {}
+    for name in a.runs:
+        g = argparse.Namespace(**json.load(open(os.path.join(a.res, name + ".json")))["args"])
+        model, enc = make_model(g, meta["median_d0"])
+        sd = torch.load(os.path.join(a.dir, name + ".pt"), map_location="cpu")
+        model.load_state_dict(sd["model"]); model.eval()
+        if enc is not None:
+            enc.load_state_dict(sd["enc"]); enc.eval()
+        models[name] = (model, enc, g)
+    base_lp = {}  # a model without retrieval: log-probs do not depend on the neighbours
+    out = {"store": a.store, "grid": {}}
+    for npb in (int(v) for v in a.nprobe_list.split(",")):
+        idx.nprobe = npb
+        faiss.omp_set_num_threads(1)
+        t = time.time(); idx.search(Z["ev"][:8192], meta["k"]); ms = 1000 * (time.time() - t) / 8192
+        faiss.omp_set_num_threads(a.threads)
+        NB = {}
+        for tag in ("ev", "fit"):
+            D, I = idx.search(Z[tag], meta["k"]); D[I < 0] = 1e4; I[I < 0] = 0
+            NB[tag] = (I.reshape(-1, ctx, meta["k"]).astype(np.int64), D.reshape(-1, ctx, meta["k"]).astype(np.float16))
+        for s in (int(v) for v in a.strides.split(",")):
+            row = {"faiss_ms_per_search_1thread": ms, "faiss_ms_per_byte_1thread": ms / s}
+            (Ie, De), (If, Df) = sparse(*NB["ev"], s), sparse(*NB["fit"], s)
+            for name, (model, enc, g) in models.items():
+                Rdef = None if g.kind == "dense" else g.R
+                (x, y), (xf, yf) = XY["ev"], XY["fit"]
+                if enc is None and name in base_lp:
+                    lp, lpf = base_lp[name]
+                else:
+                    lp = logprobs(model, enc, x, Ie, De, Rdef, tr, g.m); lpf = logprobs(model, enc, xf, If, Df, Rdef, tr, g.m)
+                    if enc is None:
+                        base_lp[name] = (lp, lpf)
+                pp = bpc(lp, y)
+                row[name] = {"bpc": pp.mean().item(), "bpc_novel": pp[~seen].mean().item(),
+                             "knn_lm": knn_eval(lpf, yf, If, Df, lp, y, Ie, De, tr, meta["median_d0"], seen)}
+            out["grid"][f"nprobe{npb}_stride{s}"] = row
+            print(f"nprobe {npb:>3} stride {s:>2} ({ms / s:.3f} ms/byte): " + " | ".join(
+                f"{n} {r['bpc']:.4f} knn {r['knn_lm']['bpc']:.4f}" for n, r in row.items() if isinstance(r, dict)), flush=True)
+            json.dump(out, open(a.out, "w"), indent=1)
+
+
+{"prep": prep, "train": train, "evalmem": evalmem, "bench": bench, "evalcost": evalcost}[a.cmd]()

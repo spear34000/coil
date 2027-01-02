@@ -1,0 +1,4 @@
+  B windows 72,192/93,750 (chunk 0/85)  17s
+  B windows 80,384/93,750 (chunk 32/85)  566s
+  B windows 88,576/93,750 (chunk 64/85)  1134s
+done: 12,000,000 training queries at 2.14 ms/query/thread (retriever 0.01, faiss 2.14), median nearest dist 4.430, total 1544s

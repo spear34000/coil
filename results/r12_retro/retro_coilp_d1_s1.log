@@ -1,0 +1,14 @@
+retro_coilp_d1_s1 step 0 loss 7.0800 gn 7.61 t 1s T/median 1.00 |g| 0.500
+retro_coilp_d1_s1 step 250 loss 1.9229 gn 0.94 t 231s T/median 1.14 |g| 0.473
+retro_coilp_d1_s1 step 500 loss 1.8402 gn 0.60 t 409s T/median 1.23 |g| 0.481
+retro_coilp_d1_s1 step 750 loss 1.8564 gn 0.57 t 570s T/median 1.24 |g| 0.497
+retro_coilp_d1_s1 step 1000 loss 1.7747 gn 0.63 t 719s T/median 1.19 |g| 0.512
+retro_coilp_d1_s1 step 1250 loss 1.7096 gn 0.49 t 883s T/median 1.16 |g| 0.526
+retro_coilp_d1_s1 step 1500 loss 1.7458 gn 0.48 t 1029s T/median 1.15 |g| 0.538
+retro_coilp_d1_s1 step 1750 loss 1.7524 gn 0.47 t 1164s T/median 1.13 |g| 0.545
+retro_coilp_d1_s1 step 2000 loss 1.7032 gn 0.44 t 1317s T/median 1.11 |g| 0.550
+retro_coilp_d1_s1 step 2250 loss 1.5792 gn 0.39 t 1463s T/median 1.10 |g| 0.553
+retro_coilp_d1_s1 step 2500 loss 1.6645 gn 0.43 t 1618s T/median 1.09 |g| 0.554
+retro_coilp_d1_s1 step 2750 loss 1.6712 gn 0.43 t 1772s T/median 1.08 |g| 0.555
+retro_coilp_d1_s1 step 2999 loss 1.6321 gn 0.42 t 1920s T/median 1.08 |g| 0.555
+RESULT retro_coilp_d1_s1 params 672688+769 bpc 1.8160 (novel 1.8258) +kNN-LM 1.8125 (lam 0.05) | shuffled 5.8992 none 4.1324 time 1920s
