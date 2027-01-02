@@ -141,9 +141,14 @@ def prep():
         idx, nk = build_memory(m, R, d, ctx, nA, nlist, starts, lo)
     idx.nprobe = a.nprobe
 
+    tm = {"feat": 0.0, "search": 0.0, "n": 0}
+
     def search(src, st):
+        t = time.time()
         z = features(m, windows(src, st, ctx)[0], R)[0].numpy().reshape(-1, d).astype(np.float32)
+        t2 = time.time()
         D, I = idx.search(z, a.k)
+        tm["feat"] += t2 - t; tm["search"] += time.time() - t2; tm["n"] += len(z)
         D[I < 0] = 1e4; I[I < 0] = 0
         return I.reshape(len(st), ctx, a.k).astype(np.int32), D.reshape(len(st), ctx, a.k).astype(np.float16)
 
@@ -161,6 +166,7 @@ def prep():
             print(f"  B windows {c:,}/{nwin:,} (chunk {n}/{len(todo)})  {time.time() - t1:.0f}s", flush=True)
     BI.flush(); BD.flush()
     ms = 1000 * (time.time() - t1) / (min(nwin, len(todo) * 256) * ctx) * a.threads
+    ms_feat, ms_search = (1000 * tm[k] / max(tm["n"], 1) * a.threads for k in ("feat", "search"))
     val = {}
     for tag, seed, nb in (("ev", 1234, 8), ("fit", 999, 4)):
         st = val_starts(ctx, seed, nb)
@@ -170,9 +176,11 @@ def prep():
     meta = {"retriever": a.retriever, "retriever_params": j["params"], "ctx": ctx, "A_bytes": nA, "keys": nk,
             "B_lo": B_lo, "nwin": nwin, "k": a.k, "nprobe": a.nprobe, "pq_m": a.pq_m, "nlist": nlist,
             "median_d0": float(np.median(BD[:, :, 0].astype(np.float32))), "search_ms_per_query_1thread": ms,
+            "retriever_ms_per_query_1thread": ms_feat, "faiss_ms_per_query_1thread": ms_search,
             "time_s": time.time() - t0, "resumed": bool(a.resume), "val_starts": val}
     json.dump(meta, open(os.path.join(a.store, "meta.json"), "w"))
-    print(f"done: {nwin * ctx:,} training queries at {ms:.2f} ms/query/thread, median nearest dist "
+    print(f"done: {nwin * ctx:,} training queries at {ms:.2f} ms/query/thread (retriever {ms_feat:.2f}, "
+          f"faiss {ms_search:.2f}), median nearest dist "
           f"{meta['median_d0']:.3f}, total {time.time() - t0:.0f}s", flush=True)
 
 

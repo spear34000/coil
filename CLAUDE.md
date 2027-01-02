@@ -108,6 +108,7 @@
 | T6 | 노트북에서 Qwen4-35B-A3B 실행, tok/s·메모리 측정, 공개 벤치 일부 재현 | Claude Code | 대기 |
 | A2 | 아레나 폭 확장 확인: d=256에서 Coil+ 대 Coil, Muon, 3,000스텝, 2시드 (`results/r9_d256_muon/`) | Claude Code | 완료: 학습 깊이는 동률(1.867 대 1.868). R=1 1.914 대 2.040, 같은 품질에 루프 29% 적음(2.1 대 2.95). 이득은 품질보다 추론 비용 쪽 |
 | A3 | RETRO식 학습(B3 2단계): 검색 이웃의 다음 바이트를 입력으로 받도록 학습, 기억(앞 3,000만 바이트)과 학습 구간(뒤 1,200만 바이트)을 분리, 같은 이웃의 kNN-LM과 비교, 2시드 (`retro.py`, `results/r12_retro/`) | Claude Code | 완료: Coil+ 1.972 → 1.753(같은 이웃 kNN-LM 1.817), dense6 1.927 → 1.747로 같은 연산 격차 0.045 → 0.006. 루프 1회 1.763. 평가 때 기억 4,800만 바이트로 키우면 재학습 없이 1.737 |
+| A4 | RETRO식 검색 비용 줄이기: 검색기를 dense 3층에서 1층으로(기억 절반으로 학습), 같은 A3 설정에서 Coil+ 2시드, 검색기 순전파와 검색 시간 분리 측정 (`results/r12_retro/d1/`) | Claude Code | 진행 중 (Claude Code) |
 | A1 | 경쟁 구조 아레나(RRT, Huginn, MoR, Ouro) 대 Coil, CPU WikiText Muon 3,000스텝, 2시드 (`arena.sh`, `results/r8_arena/`) | Claude Code | 완료: Coil+(LoRA r=2 + 심층 감독) 평균 1.944로 같은 파라미터급 1위, RRT 1.948과는 시드 오차 안 동률, 깊이 강건성·조기 종료는 Coil+ 우위. 같은 연산 dense6 1.901에는 0.043 패 |
 
 ### T1. 노트북 캐시 절벽
