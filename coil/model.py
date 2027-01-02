@@ -150,14 +150,17 @@ class LM(nn.Module):
                  kv_share=False, damp=True, modulate=True, inject=True, cr=0.0, cr_rho=0.5, inject_init=0.0,
                  inject_decay=0.65, mlp_act="gelu", mlp_topk=0.0,
                  lora_rank=4, huginn_bptt=8, mor_caps=None, mor_aux=0.1, ouro_beta=0.1, ouro_q=0.5,
-                 deep_sup=0.0, coil_lora=False, deep_sup_frac=1.0):
+                 deep_sup=0.0, coil_lora=False, deep_sup_frac=1.0, neuromod=0):
         """inject: 0 none | 1 plain h+x | 2 learned per-loop/channel gate (init inject_init)
                    3 fixed schedule h + inject_init*inject_decay**k * x (not learned)
                    4 normalized h + g_k * RMSNorm(x), g_k learned per loop/channel (init inject_init)
         deep_sup: (coil) weight of the mean per-loop CE through coda + head (Ouro-style deep supervision)
         coil_lora: (coil) add RRT-style per-loop LoRA (rank lora_rank) on every linear of the core
         deep_sup_frac: fraction of positions (random each step) whose per-loop CE is computed; the coda still
-                       sees the whole sequence. <1 keeps the extra LM-head cost down at large vocab."""
+                       sees the whole sequence. <1 keeps the extra LM-head cost down at large vocab.
+        neuromod: (coil, damp) B6 neuromodulation: per-token, per-loop scalar gain on the damped core update,
+                  gamma_k(h) = 1 + tanh(w_k . RMSNorm(h) + b_k) from the position's own state (causal),
+                  w_k, b_k zero-init -> gamma = 1 (identical to the plain model at init)."""
         super().__init__()
         assert kind == "dense" or kind in self.LOOPED, kind
         self.kind, self.R, self.Rmin, self.Rmax = kind, R, Rmin, Rmax
@@ -167,6 +170,7 @@ class LM(nn.Module):
         self.huginn_bptt, self.mor_caps, self.mor_aux = huginn_bptt, mor_caps, mor_aux
         self.ouro_beta, self.ouro_q, self.deep_sup, self.deep_sup_frac = ouro_beta, ouro_q, deep_sup, deep_sup_frac
         self.aux = torch.zeros(())
+        self.neuromod, self.nm_log = int(neuromod), None
         self.tok = nn.Embedding(vocab, d)
         self.pos = nn.Embedding(ctx, d)
         blk = lambda **kw: Block(d, nh, act=mlp_act, topk=mlp_topk, **kw)
@@ -188,6 +192,10 @@ class LM(nn.Module):
             if kind == "coil" and damp:
                 # alpha = sigmoid(a); init a=1.0 -> alpha~0.73
                 self.a = _no_muon(nn.Parameter(torch.full((Rmax, d), 1.0)))
+            if self.neuromod:
+                assert kind == "coil" and damp, "neuromod gates the damped coil update"
+                self.nm_w = _no_muon(nn.Parameter(torch.zeros(Rmax, d)))
+                self.nm_b = nn.Parameter(torch.zeros(Rmax))
             if kind == "huginn":
                 self.adapter = nn.Linear(2 * d, d, bias=False)
             if kind == "mor":
@@ -231,6 +239,13 @@ class LM(nn.Module):
             h, _ = blk(h)
         return self.head(self.nf(h))
 
+    def nm_gain(self, h, ki):
+        """B6: context-dependent global gain (B,T,1) in (0, 2), from each position's own loop-input state"""
+        g = 1 + torch.tanh(self.inj_norm(h) @ self.nm_w[ki] + self.nm_b[ki])
+        if self.nm_log is not None:
+            self.nm_log.append([g.mean().item(), g.std().item(), g.min().item(), g.max().item()])
+        return g.unsqueeze(-1)
+
     def core_step(self, h, inj, k, kvs):
         ki = min(k, self.Rmax - 1)
         if self.kind == "coil" and not self.inject_on:
@@ -254,6 +269,8 @@ class LM(nn.Module):
             new_kvs.append(kv)
         if self.kind == "coil" and self.damp:
             alpha = torch.sigmoid(self.a[ki])
+            if self.neuromod:
+                alpha = alpha * self.nm_gain(h, ki)
             x = h + alpha * (x - h)
         return x, new_kvs
 
