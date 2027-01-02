@@ -1,0 +1,14 @@
+retrA_dense3 step 0 loss 5.5809 gn 5.04 t 2s
+retrA_dense3 step 250 loss 1.9037 gn 0.62 t 31s
+retrA_dense3 step 500 loss 1.6946 gn 0.46 t 60s
+retrA_dense3 step 750 loss 1.6152 gn 0.43 t 83s
+retrA_dense3 step 1000 loss 1.5067 gn 0.37 t 112s
+retrA_dense3 step 1250 loss 1.4739 gn 0.37 t 146s
+retrA_dense3 step 1500 loss 1.4703 gn 0.37 t 390s
+retrA_dense3 step 1750 loss 1.4185 gn 0.35 t 418s
+retrA_dense3 step 2000 loss 1.4269 gn 0.36 t 444s
+retrA_dense3 step 2250 loss 1.3728 gn 0.35 t 468s
+retrA_dense3 step 2500 loss 1.3426 gn 0.33 t 491s
+retrA_dense3 step 2750 loss 1.3450 gn 0.36 t 515s
+retrA_dense3 step 2999 loss 1.3799 gn 0.38 t 537s
+RESULT retrA_dense3 params 639872 bpc 1.9683 time 537

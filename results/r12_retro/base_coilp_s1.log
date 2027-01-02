@@ -1,0 +1,14 @@
+base_coilp_s1 step 0 loss 7.3078 gn 5.66 t 2s
+base_coilp_s1 step 250 loss 2.5670 gn 0.82 t 268s
+base_coilp_s1 step 500 loss 2.2272 gn 0.60 t 586s
+base_coilp_s1 step 750 loss 2.1177 gn 0.56 t 855s
+base_coilp_s1 step 1000 loss 1.9841 gn 0.51 t 1122s
+base_coilp_s1 step 1250 loss 1.9432 gn 0.51 t 1382s
+base_coilp_s1 step 1500 loss 1.9001 gn 0.52 t 1649s
+base_coilp_s1 step 1750 loss 1.8827 gn 0.47 t 1942s
+base_coilp_s1 step 2000 loss 1.8760 gn 0.49 t 2226s
+base_coilp_s1 step 2250 loss 1.6861 gn 0.46 t 2479s
+base_coilp_s1 step 2500 loss 1.7701 gn 0.48 t 2795s
+base_coilp_s1 step 2750 loss 1.8149 gn 0.49 t 3077s
+base_coilp_s1 step 2999 loss 1.7293 gn 0.50 t 3371s
+RESULT base_coilp_s1 params 672688+0 bpc 1.9704 (novel 1.9761) +kNN-LM 1.8166 (lam 0.4) time 3371s

@@ -1,0 +1,12 @@
+memory: 29,999,936 keys from the first 30,000,000 bytes, nlist 10954, 2357s
+  B windows 0/93,750  17s
+  B windows 8,192/93,750  523s
+  B windows 16,384/93,750  1015s
+  B windows 24,576/93,750  1509s
+  B windows 32,768/93,750  2000s
+  B windows 40,960/93,750  2477s
+  B windows 49,152/93,750  2947s
+  B windows 57,344/93,750  3422s
+  B windows 65,536/93,750  3883s
+  B windows 73,728/93,750  4360s
+  B windows 81,920/93,750  4827s

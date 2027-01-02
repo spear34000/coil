@@ -45,6 +45,19 @@ pp.add_argument("--B_bytes", type=float, default=1.2e7)
 pp.add_argument("--k", type=int, default=16)
 pp.add_argument("--nprobe", type=int, default=32)
 pp.add_argument("--pq_m", type=int, default=16)
+pp.add_argument("--resume", type=int, default=0, help="1: reuse the saved index and fill only the training windows still all zero")
+pe = sub.add_parser("evalmem")
+for q in (pe,):
+    q.add_argument("--train_data", default="data/wt_train.txt")
+    q.add_argument("--val_data", default="data/wt_val.txt")
+    q.add_argument("--store", default="data/retro")
+    q.add_argument("--threads", type=int, default=4)
+pe.add_argument("runs", nargs="+", help="retro.py train names (results/r12_retro/<name>.json, runs_retro/<name>.pt)")
+pe.add_argument("--extra", default="4.2e7:6.0115e7", help="lo:hi bytes of the training text added to the memory at test "
+                "time only (default: everything after the training windows)")
+pe.add_argument("--dir", default="runs_retro")
+pe.add_argument("--res", default="results/r12_retro")
+pe.add_argument("--out", default="results/r12_retro/evalmem.json")
 pt = sub.choices["train"]
 pt.add_argument("--name", required=True)
 pt.add_argument("--mode", default="retro", choices=["retro", "none"])
@@ -91,15 +104,9 @@ def windows(src, starts, ctx):
 
 
 # ------------------------------------------------------------------------------------------------------- prep
-def prep():
-    os.makedirs(a.store, exist_ok=True)
-    m, j = load_run(os.path.dirname(a.retriever), os.path.basename(a.retriever))
-    ctx, R, d = j["args"]["ctx"], j["args"]["R"], j["args"]["d"]
-    nA, B_lo, nwin = int(a.A_bytes), int(a.B_lo), int(a.B_bytes) // ctx
-    assert B_lo >= nA, "the training windows must not overlap the memory"
+def build_memory(m, R, d, ctx, nA, nlist, starts, lo):
+    """IVF-PQ index over the retriever's keys of the first nA bytes (key i <-> text position i), saved to the store"""
     t0 = time.time()
-    nlist = int(2 * math.sqrt(nA))
-    starts, lo = window_starts(nA, ctx)
     nsamp = int(np.searchsorted(starts, 40 * nlist)) + 1
     Ks = np.concatenate([features(m, torch.from_numpy(np.stack([tr[s:s + ctx] for s in starts[c:c + 256]])
                                                       .astype(np.int64)), R)[0].numpy()[:, :].reshape(-1, d)
@@ -115,6 +122,23 @@ def prep():
     assert nk == starts[-1] + ctx, (nk, starts[-1] + ctx)  # key i <-> text position i
     faiss.write_index(idx, os.path.join(a.store, "A.index"))
     print(f"memory: {nk:,} keys from the first {nA:,} bytes, nlist {nlist}, {time.time() - t0:.0f}s", flush=True)
+    return idx, nk
+
+
+def prep():
+    os.makedirs(a.store, exist_ok=True)
+    m, j = load_run(os.path.dirname(a.retriever), os.path.basename(a.retriever))
+    ctx, R, d = j["args"]["ctx"], j["args"]["R"], j["args"]["d"]
+    nA, B_lo, nwin = int(a.A_bytes), int(a.B_lo), int(a.B_bytes) // ctx
+    assert B_lo >= nA, "the training windows must not overlap the memory"
+    t0 = time.time()
+    nlist = int(2 * math.sqrt(nA))
+    starts, lo = window_starts(nA, ctx)
+    if a.resume:
+        idx = faiss.read_index(os.path.join(a.store, "A.index")); nk = idx.ntotal
+        assert nk == starts[-1] + ctx and idx.nlist == nlist, (nk, idx.nlist)
+    else:
+        idx, nk = build_memory(m, R, d, ctx, nA, nlist, starts, lo)
     idx.nprobe = a.nprobe
 
     def search(src, st):
@@ -123,16 +147,20 @@ def prep():
         D[I < 0] = 1e4; I[I < 0] = 0
         return I.reshape(len(st), ctx, a.k).astype(np.int32), D.reshape(len(st), ctx, a.k).astype(np.float16)
 
-    BI = np.lib.format.open_memmap(os.path.join(a.store, "B_I.npy"), "w+", np.int32, (nwin, ctx, a.k))
-    BD = np.lib.format.open_memmap(os.path.join(a.store, "B_D.npy"), "w+", np.float16, (nwin, ctx, a.k))
+    fI, fD = os.path.join(a.store, "B_I.npy"), os.path.join(a.store, "B_D.npy")
+    mode = "r+" if a.resume and os.path.exists(fD) else "w+"
+    BI = np.lib.format.open_memmap(fI, mode, np.int32, (nwin, ctx, a.k))
+    BD = np.lib.format.open_memmap(fD, mode, np.float16, (nwin, ctx, a.k))
+    todo = [c for c in range(0, nwin, 256)
+            if mode == "w+" or not BD[c:c + 256].reshape(len(BD[c:c + 256]), -1).any(1).all()]
     t1 = time.time()
-    for c in range(0, nwin, 256):
+    for n, c in enumerate(todo):
         st = B_lo + ctx * np.arange(c, min(c + 256, nwin))
         BI[c:c + len(st)], BD[c:c + len(st)] = search(tr, st)
-        if c % 8192 == 0:
-            print(f"  B windows {c:,}/{nwin:,}  {time.time() - t1:.0f}s", flush=True)
+        if n % 32 == 0:
+            print(f"  B windows {c:,}/{nwin:,} (chunk {n}/{len(todo)})  {time.time() - t1:.0f}s", flush=True)
     BI.flush(); BD.flush()
-    ms = 1000 * (time.time() - t1) / (nwin * ctx) * a.threads
+    ms = 1000 * (time.time() - t1) / (min(nwin, len(todo) * 256) * ctx) * a.threads
     val = {}
     for tag, seed, nb in (("ev", 1234, 8), ("fit", 999, 4)):
         st = val_starts(ctx, seed, nb)
@@ -142,7 +170,7 @@ def prep():
     meta = {"retriever": a.retriever, "retriever_params": j["params"], "ctx": ctx, "A_bytes": nA, "keys": nk,
             "B_lo": B_lo, "nwin": nwin, "k": a.k, "nprobe": a.nprobe, "pq_m": a.pq_m, "nlist": nlist,
             "median_d0": float(np.median(BD[:, :, 0].astype(np.float32))), "search_ms_per_query_1thread": ms,
-            "time_s": time.time() - t0, "val_starts": val}
+            "time_s": time.time() - t0, "resumed": bool(a.resume), "val_starts": val}
     json.dump(meta, open(os.path.join(a.store, "meta.json"), "w"))
     print(f"done: {nwin * ctx:,} training queries at {ms:.2f} ms/query/thread, median nearest dist "
           f"{meta['median_d0']:.3f}, total {time.time() - t0:.0f}s", flush=True)
@@ -172,27 +200,69 @@ class RetroEnc(nn.Module):
         return r + self.f(torch.stack([(D[..., 0] / self.median + 1e-6).log(), ent], -1))
 
 
+def make_model(g, median_d0):
+    """the LM (+ RetroEnc for --mode retro) from train args g"""
+    model = LM(256, d=g.d, ctx=128, kind=g.kind, n_layers=g.n_layers, R=g.R, n_pre=g.n_pre, n_core=g.n_core,
+               n_post=g.n_post, Rmin=g.Rmin, Rmax=g.Rmax, kv_share=False, damp=True, modulate=True,
+               inject=g.inject, cr=g.cr, cr_rho=0.5, inject_init=g.inject_init, inject_decay=0.65, mlp_act="gelu",
+               mlp_topk=0.0, lora_rank=g.lora_rank, deep_sup=g.deep_sup, coil_lora=bool(g.coil_lora))
+    return model, (RetroEnc(g.d, g.m, median_d0) if g.mode == "retro" else None)
+
+
+def nb_feats(mem, I, D, m):
+    """neighbour ids (positions in mem) -> the m bytes after each (clipped to mem), distances as float"""
+    cont = mem[np.minimum(I[..., None].astype(np.int64) + np.arange(1, m + 1), len(mem) - 1)]
+    return torch.from_numpy(cont.astype(np.int64)), torch.from_numpy(D.astype(np.float32))
+
+
+@torch.no_grad()
+def logprobs(model, enc, x, I, D, R, mem, m, nb="real"):
+    """log-probs (N*T, V) over windows x with their neighbours; nb: real | shuffled (each position gets the
+    neighbour set of a random other position) | none (no retrieval feature)"""
+    if nb == "shuffled":
+        perm = np.random.default_rng(0).permutation(I.shape[0] * I.shape[1])
+        I = I.reshape(-1, I.shape[-1])[perm].reshape(I.shape); D = D.reshape(-1, D.shape[-1])[perm].reshape(D.shape)
+    out = []
+    for c in range(0, len(x), 64):
+        xa = enc(model.tok.weight, *nb_feats(mem, I[c:c + 64], D[c:c + 64], m)) if (enc is not None and nb != "none") else None
+        lg = model(x[c:c + 64], R=R, x_add=xa)
+        out.append(F.log_softmax(lg, -1).reshape(-1, lg.size(-1)))
+    return torch.cat(out)
+
+
+def bpc(lp, y):
+    return F.nll_loss(lp, y.reshape(-1), reduction="none") / math.log(2)
+
+
+def knn_mix(lp, I, D, mem, lam, T):
+    """kNN-LM: lam * softmax(-dist / T) vote of the neighbours' next bytes + (1 - lam) * model"""
+    w = torch.softmax(-torch.from_numpy(D.reshape(-1, D.shape[-1]).astype(np.float32)) / T, -1)
+    nbv = torch.from_numpy(mem[np.minimum(I.reshape(-1, I.shape[-1]).astype(np.int64) + 1, len(mem) - 1)].astype(np.int64))
+    pk = torch.zeros_like(lp).scatter_add_(1, nbv, w)
+    return torch.logsumexp(torch.stack([lp + math.log(1 - lam), (pk + 1e-12).log() + math.log(lam)]), 0)
+
+
+def knn_eval(lpf, yf, If, Df, lp, y, I, D, mem, median, seen):
+    """tune lam, T on the fit windows, report on the eval windows"""
+    best = None
+    for c in (0.1, 0.3, 1.0, 3.0, 10.0):
+        for lam in (0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6):
+            b = bpc(knn_mix(lpf, If, Df, mem, lam, c * median), yf).mean().item()
+            if best is None or b < best[0]:
+                best = (b, lam, c)
+    pk = bpc(knn_mix(lp, I, D, mem, best[1], best[2] * median), y)
+    return {"bpc": pk.mean().item(), "bpc_novel": pk[~seen].mean().item(), "lam": best[1], "T_over_median_d0": best[2]}
+
+
 def train():
     meta = json.load(open(os.path.join(a.store, "meta.json")))
     ctx, nA, B_lo, nwin = meta["ctx"], meta["A_bytes"], meta["B_lo"], meta["nwin"]
     A = tr[:nA]
     BI = np.load(os.path.join(a.store, "B_I.npy"), mmap_mode="r")
     BD = np.load(os.path.join(a.store, "B_D.npy"), mmap_mode="r")
-    offs = np.arange(1, a.m + 1)
-
-    def nb_feats(I, D):
-        cont = A[np.minimum(I[..., None].astype(np.int64) + offs, nA - 1)]
-        return torch.from_numpy(cont.astype(np.int64)), torch.from_numpy(D.astype(np.float32))
-
+    assert ctx == 128
     torch.manual_seed(a.seed); random.seed(a.seed); np.random.seed(a.seed)
-    model = LM(256, d=a.d, ctx=ctx, kind=a.kind, n_layers=a.n_layers, R=a.R, n_pre=a.n_pre, n_core=a.n_core,
-               n_post=a.n_post, Rmin=a.Rmin, Rmax=a.Rmax, kv_share=False, damp=True, modulate=True,
-               inject=a.inject, cr=a.cr, cr_rho=0.5, inject_init=a.inject_init, inject_decay=0.65, mlp_act="gelu",
-               mlp_topk=0.0, lora_rank=a.lora_rank, deep_sup=a.deep_sup, coil_lora=bool(a.coil_lora))
-    enc = RetroEnc(a.d, a.m, meta["median_d0"]) if a.mode == "retro" else None
-
-    def xadd(cont, D):
-        return None if enc is None else enc(model.tok.weight, cont, D)
+    model, enc = make_model(a, meta["median_d0"])
 
     from coil.muon import Muon, split_params
     mp, ap = split_params(model)
@@ -216,7 +286,8 @@ def train():
             R = None
         else:
             R = a.R if random.random() < a.elastic_pR else random.randint(a.Rmin, a.Rmax)
-        loss = model(x, R=R, targets=y, x_add=xadd(*nb_feats(BI[w], BD[w])) if enc is not None else None)
+        loss = model(x, R=R, targets=y,
+                     x_add=enc(model.tok.weight, *nb_feats(A, BI[w], BD[w], a.m)) if enc is not None else None)
         for o in opts: o.zero_grad(set_to_none=True)
         loss.backward()
         gn = torch.nn.utils.clip_grad_norm_(params, 1.0).item()
@@ -238,47 +309,24 @@ def train():
         I = np.load(os.path.join(a.store, f"{tag}_I.npy")); D = np.load(os.path.join(a.store, f"{tag}_D.npy"))
         V[tag] = (x, y, I, D)
 
-    @torch.no_grad()
-    def logprobs(tag, R, nb="real"):
-        x, y, I, D = V[tag]; out = []
-        if nb == "shuffled":  # each position gets the neighbour set of a random other validation position
-            perm = np.random.default_rng(0).permutation(I.shape[0] * I.shape[1])
-            I = I.reshape(-1, I.shape[-1])[perm].reshape(I.shape); D = D.reshape(-1, D.shape[-1])[perm].reshape(D.shape)
-        for c in range(0, len(x), 64):
-            xa = xadd(*nb_feats(I[c:c + 64], D[c:c + 64])) if (enc is not None and nb != "none") else None
-            lg = model(x[c:c + 64], R=R, x_add=xa)
-            out.append(F.log_softmax(lg, -1).reshape(-1, lg.size(-1)))
-        return torch.cat(out), y.reshape(-1)
-
-    def bpc(lp, y):
-        return F.nll_loss(lp, y, reduction="none") / math.log(2)
-
-    def knn_mix(lp, tag, lam, T):
-        _, _, I, D = V[tag]
-        w = torch.softmax(-torch.from_numpy(D.reshape(-1, D.shape[-1]).astype(np.float32)) / T, -1)
-        nbv = torch.from_numpy(A[np.minimum(I.reshape(-1, I.shape[-1]).astype(np.int64) + 1, nA - 1)].astype(np.int64))
-        pk = torch.zeros_like(lp).scatter_add_(1, nbv, w)
-        return torch.logsumexp(torch.stack([lp + math.log(1 - lam), (pk + 1e-12).log() + math.log(lam)]), 0)
+    def lp_of(tag, R, nb="real"):
+        x, y, I, D = V[tag]
+        return logprobs(model, enc, x, I, D, R, A, a.m, nb), y
 
     seen = seen_mask(np.unique(window_hashes(A)), va, np.array(meta["val_starts"]["ev"]), ctx)
     Rdef = None if a.kind == "dense" else a.R
-    lp, y = logprobs("ev", Rdef); pp = bpc(lp, y)
+    lp, y = lp_of("ev", Rdef); pp = bpc(lp, y)
     res = {"bpc": pp.mean().item(), "bpc_novel": pp[~seen].mean().item(), "seen_frac_vs_memory": seen.float().mean().item()}
     if a.kind != "dense":
-        res["depth_sweep"] = {R: bpc(*logprobs("ev", R)).mean().item() for R in (1, 2, 3, 4, 6)}
+        res["depth_sweep"] = {R: bpc(*lp_of("ev", R)).mean().item() for R in (1, 2, 3, 4, 6)}
     if enc is not None:
-        res["bpc_neighbours_shuffled"] = bpc(*logprobs("ev", Rdef, "shuffled")).mean().item()
-        res["bpc_no_neighbours"] = bpc(*logprobs("ev", Rdef, "none")).mean().item()
+        res["bpc_neighbours_shuffled"] = bpc(*lp_of("ev", Rdef, "shuffled")).mean().item()
+        res["bpc_no_neighbours"] = bpc(*lp_of("ev", Rdef, "none")).mean().item()
         res["T_over_median_d0"] = enc.logT.exp().item() / meta["median_d0"]
         res["gain_per_offset"] = enc.g.abs().mean(-1).tolist()
-    lpf, yf = logprobs("fit", Rdef); best = None
-    for c in (0.1, 0.3, 1.0, 3.0, 10.0):
-        for lam in (0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6):
-            b = bpc(knn_mix(lpf, "fit", lam, c * meta["median_d0"]), yf).mean().item()
-            if best is None or b < best[0]:
-                best = (b, lam, c)
-    pk = bpc(knn_mix(lp, "ev", best[1], best[2] * meta["median_d0"]), y)
-    res["knn_lm"] = {"bpc": pk.mean().item(), "bpc_novel": pk[~seen].mean().item(), "lam": best[1], "T_over_median_d0": best[2]}
+    lpf, yf = lp_of("fit", Rdef)
+    res["knn_lm"] = knn_eval(lpf, yf, V["fit"][2], V["fit"][3], lp, y, V["ev"][2], V["ev"][3], A, meta["median_d0"], seen)
+    best = (None, res["knn_lm"]["lam"])
     log.update(res=res, train_time=train_time)
     os.makedirs(a.res, exist_ok=True); os.makedirs(a.out, exist_ok=True)
     json.dump(log, open(os.path.join(a.res, a.name + ".json"), "w"), indent=1)
@@ -290,4 +338,63 @@ def train():
           + f" time {train_time:.0f}s", flush=True)
 
 
-prep() if a.cmd == "prep" else train()
+
+def evalmem():
+    """grow the memory at test time only: add the keys of --extra (bytes the model never trained on, after its
+    training windows) to the index, search the validation windows again, evaluate every run with both memories"""
+    meta = json.load(open(os.path.join(a.store, "meta.json")))
+    ctx, nA = meta["ctx"], meta["A_bytes"]
+    lo, hi = (int(float(v)) for v in a.extra.split(":"))
+    hi = min(hi, len(tr)); assert lo >= meta["B_lo"] + meta["nwin"] * ctx, "the extra memory must not overlap the training windows"
+    m, j = load_run(os.path.dirname(meta["retriever"]), os.path.basename(meta["retriever"]))
+    R, d = j["args"]["R"], j["args"]["d"]
+    f = os.path.join(a.store, f"A+{lo}-{hi}.index")
+    t0 = time.time()
+    if os.path.exists(f):
+        idx = faiss.read_index(f)
+    else:
+        idx = faiss.read_index(os.path.join(a.store, "A.index"))
+        starts, l0 = window_starts(hi - lo, ctx)
+        for c in range(0, len(starts), 256):
+            st, l = starts[c:c + 256], l0[c:c + 256]
+            z = features(m, torch.from_numpy(np.stack([tr[lo + s:lo + s + ctx] for s in st]).astype(np.int64)), R)[0].numpy()
+            kz = np.concatenate([z[i, l[i]:] for i in range(len(st))]).astype(np.float32)
+            ids = np.concatenate([lo + st[i] + np.arange(l[i], ctx) for i in range(len(st))]).astype(np.int64)
+            idx.add_with_ids(kz, ids)
+        faiss.write_index(idx, f)
+    print(f"memory: {nA:,} + {hi - lo:,} bytes, {idx.ntotal:,} keys ({time.time() - t0:.0f}s)", flush=True)
+    idx.nprobe = meta["nprobe"]
+    V = {}
+    for tag in ("ev", "fit"):
+        st = np.array(meta["val_starts"][tag]); x, y = windows(va, st, ctx)
+        z = features(m, x, R)[0].numpy().reshape(-1, d).astype(np.float32)
+        D, I = idx.search(z, meta["k"]); D[I < 0] = 1e4; I[I < 0] = 0
+        V[tag] = {"A": (x, y, np.load(os.path.join(a.store, f"{tag}_I.npy")), np.load(os.path.join(a.store, f"{tag}_D.npy"))),
+                  "A+extra": (x, y, I.reshape(len(st), ctx, -1), D.reshape(len(st), ctx, -1).astype(np.float16))}
+    frac_extra = float((V["ev"]["A+extra"][2] >= lo).mean())
+    seen = seen_mask(np.unique(np.concatenate([window_hashes(tr[:nA]), window_hashes(tr[lo:hi])])), va,
+                     np.array(meta["val_starts"]["ev"]), ctx)
+    out = json.load(open(a.out)) if os.path.exists(a.out) else {}
+    for name in a.runs:
+        g = argparse.Namespace(**json.load(open(os.path.join(a.res, name + ".json")))["args"])
+        model, enc = make_model(g, meta["median_d0"])
+        sd = torch.load(os.path.join(a.dir, name + ".pt"), map_location="cpu")
+        model.load_state_dict(sd["model"]); model.eval()
+        if enc is not None:
+            enc.load_state_dict(sd["enc"]); enc.eval()
+        Rdef = None if g.kind == "dense" else g.R
+        r = {"extra": [lo, hi], "keys": idx.ntotal, "frac_neighbours_from_extra": frac_extra,
+             "seen_frac_vs_memory": seen.float().mean().item()}
+        for mem in ("A", "A+extra"):
+            x, y, I, D = V["ev"][mem]; xf, yf, If, Df = V["fit"][mem]
+            lp = logprobs(model, enc, x, I, D, Rdef, tr, g.m); lpf = logprobs(model, enc, xf, If, Df, Rdef, tr, g.m)
+            pp = bpc(lp, y)
+            r[mem] = {"bpc": pp.mean().item(), "bpc_novel": pp[~seen].mean().item(),
+                      "knn_lm": knn_eval(lpf, yf, If, Df, lp, y, I, D, tr, meta["median_d0"], seen)}
+        out[name] = r
+        print(f"{name}: memory A {r['A']['bpc']:.4f} (+kNN-LM {r['A']['knn_lm']['bpc']:.4f}) | A+extra "
+              f"{r['A+extra']['bpc']:.4f} (+kNN-LM {r['A+extra']['knn_lm']['bpc']:.4f})", flush=True)
+        json.dump(out, open(a.out, "w"), indent=1)
+
+
+{"prep": prep, "train": train, "evalmem": evalmem}[a.cmd]()
