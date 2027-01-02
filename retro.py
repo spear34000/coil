@@ -89,7 +89,7 @@ pr.add_argument("--train_data", default="data/wt_train.txt")
 pr.add_argument("--val_data", default="data/wt_val.txt")
 pr.add_argument("--store", default="data/retro")
 pr.add_argument("--threads", type=int, default=4)
-pr.add_argument("--variants", default="pq32x4fs,pq16x4fs", help="pq<M>x4fs: IVF-PQ fast-scan, M 4-bit codes per key")
+pr.add_argument("--variants", default="pq32x4fs", help="pq<M>x4fs: IVF-PQ fast-scan, M 4-bit codes per key")
 pt = sub.choices["train"]
 pt.add_argument("--name", required=True)
 pt.add_argument("--mode", default="retro", choices=["retro", "none"])
@@ -500,7 +500,12 @@ def reindex():
     m, j = load_run(os.path.dirname(meta["retriever"]), os.path.basename(meta["retriever"]))
     R, d = j["args"]["R"], j["args"]["d"]
     base = faiss.read_index(os.path.join(a.store, "A.index")); ivf = faiss.extract_index_ivf(base)
-    nlist = ivf.nlist; cent = ivf.quantizer.reconstruct_n(0, nlist); del base, ivf
+    nlist = ivf.nlist; cent = ivf.quantizer.reconstruct_n(0, nlist)
+    del base, ivf
+    # assigning each key with a flat search over all centroids dominated the first version (~7 min per million
+    # keys); an HNSW graph over the same centroids assigns keys while adding (add_core with precomputed lists
+    # corrupts fast-scan's block-packed lists). The written index gets the flat quantizer back.
+    hq = faiss.IndexHNSWFlat(d, 32); hq.hnsw.efConstruction = 200; hq.add(cent); hq.hnsw.efSearch = 64
     starts, lo = window_starts(nA, ctx)
     nsamp = int(np.searchsorted(starts, 40 * nlist)) + 1
     Ks = np.concatenate([features(m, torch.from_numpy(np.stack([tr[s:s + ctx] for s in starts[c:c + 256]])
@@ -510,7 +515,7 @@ def reindex():
     for v in a.variants.split(","):
         M = int(v[2:v.index("x")]); q = faiss.IndexFlatL2(d); q.add(cent); qs.append(q)
         idx = faiss.IndexIVFPQFastScan(q, d, nlist, M, 4); idx.own_fields = False
-        t = time.time(); idx.train(Ks); idxs[v] = idx
+        t = time.time(); idx.train(Ks); idx.quantizer = hq; idxs[v] = idx
         print(f"{v}: trained in {time.time() - t:.0f}s", flush=True)
     del Ks
     t0 = time.time(); buf = []; nk = 0
@@ -526,7 +531,8 @@ def reindex():
             if (nk // 1_000_000) % 5 == 0:
                 print(f"  {nk:,} keys  {time.time() - t0:.0f}s", flush=True)
     assert nk == starts[-1] + ctx, nk
-    for v, idx in idxs.items():
+    for (v, idx), q in zip(idxs.items(), qs):
+        idx.quantizer = q
         faiss.write_index(idx, os.path.join(a.store, f"A_{v}.index"))
     print(f"done: {nk:,} keys into {list(idxs)} in {time.time() - t0:.0f}s", flush=True)
 
