@@ -84,6 +84,16 @@ pc.add_argument("--ef", type=int, default=64, help="HNSW efSearch")
 pc.add_argument("--dir", default="runs_retro")
 pc.add_argument("--res", default="results/r12_retro")
 pc.add_argument("--out", default="results/r12_retro/evalcost.json")
+ps = sub.add_parser("searchbench")
+ps.add_argument("--train_data", default="data/wt_train.txt")
+ps.add_argument("--val_data", default="data/wt_val.txt")
+ps.add_argument("--store", default="data/retro")
+ps.add_argument("--threads", type=int, default=1)
+ps.add_argument("--indexes", default="A.index,A_pq32x4fs.index")
+ps.add_argument("--quantizers", default="flat,hnsw32:16,hnsw32:64")
+ps.add_argument("--nprobe_list", default="4,8,16")
+ps.add_argument("--n", type=int, default=8192)
+ps.add_argument("--out", default="results/r12_retro/searchbench.json")
 pr = sub.add_parser("reindex")
 pr.add_argument("--train_data", default="data/wt_train.txt")
 pr.add_argument("--val_data", default="data/wt_val.txt")
@@ -492,6 +502,44 @@ def bench():
 
 
 
+def searchbench():
+    """1-thread search time per query for each index file x coarse quantizer x nprobe, on real eval queries
+    (best of 3). Run it on an idle machine."""
+    meta = json.load(open(os.path.join(a.store, "meta.json")))
+    m, j = load_run(os.path.dirname(meta["retriever"]), os.path.basename(meta["retriever"]))
+    st = np.array(meta["val_starts"]["ev"]); x, _ = windows(va, st, meta["ctx"])
+    z = features(m, x, j["args"]["R"])[0].numpy().reshape(-1, j["args"]["d"]).astype(np.float32)[:a.n]
+    faiss.omp_set_num_threads(1)
+    out = {"n_queries": len(z), "k": meta["k"], "rows": []}
+    for f in a.indexes.split(","):
+        idx = faiss.read_index(os.path.join(a.store, f)); ivf = faiss.extract_index_ivf(idx)
+        flat = ivf.quantizer; cent = flat.reconstruct_n(0, ivf.nlist); hqs = {}
+        for qn in a.quantizers.split(","):
+            if qn == "flat":
+                ivf.quantizer = flat
+            else:
+                M, ef = (int(v) for v in qn[4:].split(":"))
+                if M not in hqs:
+                    hq = faiss.IndexHNSWFlat(ivf.d, M); hq.hnsw.efConstruction = 200; hq.add(cent); hqs[M] = hq
+                hqs[M].hnsw.efSearch = ef; ivf.quantizer = hqs[M]
+            ivf.own_fields = False
+            for npb in (int(v) for v in a.nprobe_list.split(",")):
+                idx.nprobe = npb; ts = []
+                for _ in range(3):
+                    t = time.time(); idx.search(z, meta["k"]); ts.append(time.time() - t)
+                t1 = []  # one query per call, as in decoding
+                for _ in range(2):
+                    t = time.time()
+                    for q in range(min(1024, len(z))):
+                        idx.search(z[q:q + 1], meta["k"])
+                    t1.append(time.time() - t)
+                row = {"index": f, "quantizer": qn, "nprobe": npb, "ms_per_query_1thread": 1000 * min(ts) / len(z),
+                       "ms_per_query_1thread_batch1": 1000 * min(t1) / min(1024, len(z))}
+                out["rows"].append(row); print(row, flush=True)
+        ivf.quantizer = flat
+    json.dump(out, open(a.out, "w"), indent=1)
+
+
 def reindex():
     """rebuild the memory index in other formats from one pass over the memory's keys, keeping the coarse
     centroids of A.index (same inverted lists): IVF-PQ fast-scan (4-bit codes, SIMD list scan)"""
@@ -627,4 +675,4 @@ def evalcost():
             json.dump(out, open(a.out, "w"), indent=1)
 
 
-{"prep": prep, "train": train, "evalmem": evalmem, "bench": bench, "evalcost": evalcost, "reindex": reindex}[a.cmd]()
+{"prep": prep, "train": train, "evalmem": evalmem, "bench": bench, "evalcost": evalcost, "reindex": reindex, "searchbench": searchbench}[a.cmd]()
