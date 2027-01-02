@@ -1,0 +1,15 @@
+h3_kd_s1 teacher /home/user/coil/runs_arena/dense6_s1 params 1230464 bpc 1.9017
+h3_kd_s1 step 0 loss 6.6497 gn 5.52 t 3s ce 5.5511 kl 4.2156 t_teacher 1s
+h3_kd_s1 step 250 loss 1.7499 gn 0.81 t 931s ce 1.8298 kl 0.5442 t_teacher 149s
+h3_kd_s1 step 500 loss 1.5525 gn 0.63 t 1666s ce 1.7267 kl 0.3140 t_teacher 266s
+h3_kd_s1 step 750 loss 1.3316 gn 0.41 t 2462s ce 1.5209 kl 0.2163 t_teacher 395s
+h3_kd_s1 step 1000 loss 1.2825 gn 0.37 t 3267s ce 1.4842 kl 0.1807 t_teacher 528s
+h3_kd_s1 step 1250 loss 1.2238 gn 0.37 t 3930s ce 1.4253 kl 0.1560 t_teacher 636s
+h3_kd_s1 step 1500 loss 1.2097 gn 0.32 t 4499s ce 1.4208 kl 0.1349 t_teacher 727s
+h3_kd_s1 step 1750 loss 1.2118 gn 0.33 t 5129s ce 1.4330 kl 0.1184 t_teacher 829s
+h3_kd_s1 step 2000 loss 1.1394 gn 0.30 t 5811s ce 1.3545 kl 0.1013 t_teacher 938s
+h3_kd_s1 step 2250 loss 1.1386 gn 0.30 t 6418s ce 1.3592 kl 0.0918 t_teacher 1037s
+h3_kd_s1 step 2500 loss 1.0823 gn 0.29 t 7106s ce 1.2974 kl 0.0775 t_teacher 1146s
+h3_kd_s1 step 2750 loss 1.1188 gn 0.29 t 7670s ce 1.3431 kl 0.0810 t_teacher 1236s
+h3_kd_s1 step 2999 loss 1.0815 gn 0.27 t 8164s ce 1.3084 kl 0.0625 t_teacher 1318s
+RESULT h3_kd_s1 params 672688 bpc 1.9294 time 8164

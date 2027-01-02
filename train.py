@@ -49,6 +49,8 @@ p.add_argument("--muon_legacy", type=int, default=0, help="1: send per-loop gain
 p.add_argument("--fw_heads", type=int, default=0,
                help="looped kinds: shared-core heads replaced by decayed fast-weight (retention) heads")
 p.add_argument("--lat", type=int, default=1, help="measure b1 latency at the end (turn off when runs share the CPU)")
+p.add_argument("--distill", default="", help="dir/name of a train.py run used as a frozen teacher (KD on final-loop logits)")
+p.add_argument("--distill_alpha", type=float, default=0.5, help="--distill: loss = (1-a) CE + a KL(teacher || student)")
 p.add_argument("--phase2_frac", type=float, default=0.0,
                help="two-phase: first (1-f) of steps at fixed depth R with injection and contraction reg off, "
                     "last f with injection gate reset to inject_init, elastic and cr as configured")
@@ -92,6 +94,13 @@ else:
     opts = [torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.1, betas=(0.9, 0.95))]
 for o in opts:
     for g in o.param_groups: g["base_lr"] = g["lr"]
+teacher = None
+if a.distill:
+    from coil.retrieval import load_run
+    teacher, _tj = load_run(os.path.dirname(a.distill) or ".", os.path.basename(a.distill))
+    for q in teacher.parameters(): q.requires_grad_(False)
+    print(f"{a.name} teacher {a.distill} params {teacher.n_params()} bpc {_tj['res']['bpc']:.4f}", flush=True)
+t_teacher = 0.0
 rng = np.random.default_rng(a.seed)
 drng = np.random.default_rng(a.seed + 777)  # huginn depth draws, kept apart so batches match other runs
 warm = 100
@@ -121,14 +130,22 @@ for step in range(a.steps):
         R = a.R if random.random() < a.elastic_pR else random.randint(a.Rmin, a.Rmax)
     else:
         R = None
-    loss = model(x, R=R, targets=y)  # CE + auxiliary terms (contraction reg, MoR router BCE, Ouro exit loss)
+    if teacher is not None:
+        tt = time.time()
+        with torch.no_grad(): kd = F.log_softmax(teacher(x), -1)
+        t_teacher += time.time() - tt
+        loss = model(x, R=R, targets=y, kd_logp=kd, kd_alpha=a.distill_alpha)
+    else:
+        loss = model(x, R=R, targets=y)  # CE + auxiliary terms (contraction reg, MoR router BCE, Ouro exit loss)
     for o in opts: o.zero_grad(set_to_none=True)
     loss.backward()
     gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0).item()
     for o in opts: o.step()
     if step % 250 == 0 or step == a.steps - 1:
         log["train"].append((step, loss.item(), gn, time.time() - t0))
-        print(f"{a.name} step {step} loss {loss.item():.4f} gn {gn:.2f} t {time.time()-t0:.0f}s", flush=True)
+        kdm = f" ce {model.last_ce.item():.4f} kl {model.last_kl.item():.4f} t_teacher {t_teacher:.0f}s" if teacher is not None else ""
+        if teacher is not None: log.setdefault("kd", []).append((step, model.last_ce.item(), model.last_kl.item(), t_teacher))
+        print(f"{a.name} step {step} loss {loss.item():.4f} gn {gn:.2f} t {time.time()-t0:.0f}s{kdm}", flush=True)
 train_time = time.time() - t0
 
 # ---------- eval ----------
@@ -196,6 +213,7 @@ if a.lat:
 act = [b.last_active for b in model.modules() if getattr(b, "last_active", None) is not None]
 res["mlp_active_frac"] = float(np.mean(act)) if act else None
 log.update(res=res, train_time=train_time, fwd_ms_b1=lat * 1000)
+if teacher is not None: log["teacher_time"] = t_teacher
 os.makedirs(a.out, exist_ok=True)
 json.dump(log, open(f"{a.out}/{a.name}.json", "w"), indent=1)
 torch.save(model.state_dict(), f"{a.out}/{a.name}.pt")
