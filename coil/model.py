@@ -258,8 +258,11 @@ class LM(nn.Module):
         return x, new_kvs
 
     # ------------------------------------------------------------------ forward
-    def forward(self, idx, R=None, exit_eps=None, return_stats=False, targets=None, exit_q=None, x_add=None):
+    def forward(self, idx, R=None, exit_eps=None, return_stats=False, targets=None, exit_q=None, x_add=None,
+                kd_logp=None, kd_alpha=0.0):
         """targets given -> returns the training loss (CE + any auxiliary terms) instead of logits.
+        kd_logp: (B, T, V) teacher log-probs (coil, train.py --distill): the final-loop CE becomes
+        (1 - kd_alpha) * CE + kd_alpha * KL(teacher || student); per-loop deep-supervision CE is unchanged.
         exit_eps: convergence exit (any looped kind). exit_q: Ouro exit-CDF threshold.
         MoR always routes (top-k in training, threshold 0.5 at eval).
         x_add: (B, T, d) added to the input embedding (retro.py: retrieved-neighbour features)."""
@@ -377,6 +380,12 @@ class LM(nn.Module):
         logits = self.readout(h)
         if targets is not None:
             loss = F.cross_entropy(logits.view(-1, logits.size(-1)), targets.view(-1))
+            if kd_logp is not None:
+                V = logits.size(-1)
+                kl = F.kl_div(F.log_softmax(logits.view(-1, V), -1), kd_logp.reshape(-1, V),
+                              reduction="batchmean", log_target=True)
+                self.last_ce, self.last_kl = loss.detach(), kl.detach()
+                loss = (1 - kd_alpha) * loss + kd_alpha * kl
             if sup:
                 loss = loss + self.deep_sup * torch.stack(sup).mean()
             if self.cr > 0:
