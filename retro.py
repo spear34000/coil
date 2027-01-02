@@ -74,7 +74,8 @@ pc.add_argument("--store", default="data/retro")
 pc.add_argument("--threads", type=int, default=4)
 pc.add_argument("runs", nargs="+")
 pc.add_argument("--nprobe_list", default="4,8,16,32")
-pc.add_argument("--strides", default="1,2,4,8,16")
+pc.add_argument("--policies", default="stride:1,stride:2,follow:1,follow:2,follow:4,follow:8,follow:16",
+                help="stride:s = search every s bytes and advance all pointers; follow:v = advance each pointer only while the memory byte after it matches the actual next byte, search again when fewer than v pointers are left")
 pc.add_argument("--dir", default="runs_retro")
 pc.add_argument("--res", default="results/r12_retro")
 pc.add_argument("--out", default="results/r12_retro/evalcost.json")
@@ -82,6 +83,7 @@ pt = sub.choices["train"]
 pt.add_argument("--name", required=True)
 pt.add_argument("--mode", default="retro", choices=["retro", "none"])
 pt.add_argument("--m", type=int, default=4, help="continuation bytes read from each neighbour")
+pt.add_argument("--follow", type=int, default=0, help="train and evaluate with pointer following (RetoMaton): search again only when fewer than this many neighbours are still matching the text (0: search at every byte)")
 pt.add_argument("--kind", default="coil")
 pt.add_argument("--n_layers", type=int, default=6)
 pt.add_argument("--n_pre", type=int, default=1)
@@ -209,11 +211,12 @@ class RetroEnc(nn.Module):
     """neighbours -> an input feature: sum_i g_i * (p_i @ E) + W [log(d_1 / median), weight entropy], where p_i is the
     softmax(-dist / T) mixture over the k neighbours of the byte i+1 places after each neighbour's key position"""
 
-    def __init__(self, d, m, median_d0):
+    def __init__(self, d, m, median_d0, nfeat=2):
         super().__init__()
         self.g = nn.Parameter(torch.full((m, d), 0.5)); self.g._no_muon = True
         self.logT = nn.Parameter(torch.tensor(math.log(median_d0)))
-        self.f = nn.Linear(2, d, bias=False); self.f.weight._no_muon = True
+        self.nfeat = nfeat  # 3: also the fraction of neighbours still alive (pointer following)
+        self.f = nn.Linear(nfeat, d, bias=False); self.f.weight._no_muon = True
         nn.init.normal_(self.f.weight, std=0.02)
         self.median = median_d0
 
@@ -225,7 +228,10 @@ class RetroEnc(nn.Module):
                                                              w.unsqueeze(2).expand(B, T, m, k).contiguous())
         r = ((P @ E) * self.g).sum(2)
         ent = -(w * (w + 1e-9).log()).sum(-1) / math.log(k)
-        return r + self.f(torch.stack([(D[..., 0] / self.median + 1e-6).log(), ent], -1))
+        feats = [(D.min(-1).values / self.median + 1e-6).log(), ent]
+        if self.nfeat == 3:
+            feats.append((D < 1e3).float().mean(-1))
+        return r + self.f(torch.stack(feats, -1))
 
 
 def make_model(g, median_d0):
@@ -234,7 +240,8 @@ def make_model(g, median_d0):
                n_post=g.n_post, Rmin=g.Rmin, Rmax=g.Rmax, kv_share=False, damp=True, modulate=True,
                inject=g.inject, cr=g.cr, cr_rho=0.5, inject_init=g.inject_init, inject_decay=0.65, mlp_act="gelu",
                mlp_topk=0.0, lora_rank=g.lora_rank, deep_sup=g.deep_sup, coil_lora=bool(g.coil_lora))
-    return model, (RetroEnc(g.d, g.m, median_d0) if g.mode == "retro" else None)
+    fol = getattr(g, "follow", 0)
+    return model, (RetroEnc(g.d, g.m, median_d0, 3 if fol else 2) if g.mode == "retro" else None)
 
 
 def nb_feats(mem, I, D, m):
@@ -314,8 +321,11 @@ def train():
             R = None
         else:
             R = a.R if random.random() < a.elastic_pR else random.randint(a.Rmin, a.Rmax)
+        Ib, Db = BI[w], BD[w]
+        if a.follow:
+            Ib, Db, _ = follow(Ib, Db, x.numpy(), A, a.follow)
         loss = model(x, R=R, targets=y,
-                     x_add=enc(model.tok.weight, *nb_feats(A, BI[w], BD[w], a.m)) if enc is not None else None)
+                     x_add=enc(model.tok.weight, *nb_feats(A, Ib, Db, a.m)) if enc is not None else None)
         for o in opts: o.zero_grad(set_to_none=True)
         loss.backward()
         gn = torch.nn.utils.clip_grad_norm_(params, 1.0).item()
@@ -335,6 +345,11 @@ def train():
         st = np.array(meta["val_starts"][tag])
         x, y = windows(va, st, ctx)
         I = np.load(os.path.join(a.store, f"{tag}_I.npy")); D = np.load(os.path.join(a.store, f"{tag}_D.npy"))
+        V[tag + "_fresh"] = (x, y, I, D)
+        if a.follow:
+            I, D, frac = follow(I, D, x.numpy(), A, a.follow)
+            if tag == "ev":
+                searched = frac
         V[tag] = (x, y, I, D)
 
     def lp_of(tag, R, nb="real"):
@@ -347,6 +362,9 @@ def train():
     res = {"bpc": pp.mean().item(), "bpc_novel": pp[~seen].mean().item(), "seen_frac_vs_memory": seen.float().mean().item()}
     if a.kind != "dense":
         res["depth_sweep"] = {R: bpc(*lp_of("ev", R)).mean().item() for R in (1, 2, 3, 4, 6)}
+    if a.follow:
+        res["searched_frac"] = searched
+        res["bpc_search_every_byte"] = bpc(*lp_of("ev_fresh", Rdef)).mean().item()
     if enc is not None:
         res["bpc_neighbours_shuffled"] = bpc(*lp_of("ev", Rdef, "shuffled")).mean().item()
         res["bpc_no_neighbours"] = bpc(*lp_of("ev", Rdef, "none")).mean().item()
@@ -470,6 +488,25 @@ def sparse(I, D, s):
     return I[:, b, :] + (np.arange(T) - b)[None, :, None].astype(I.dtype), D[:, b, :]
 
 
+def follow(I, D, x, mem, v):
+    """RetoMaton-style pointer following over windows: I, D (N, T, k) are the neighbours a search would return at
+    each position, x (N, T) the input bytes. A pointer p held at position t-1 survives to t (as p + 1) only if the
+    memory byte after it equals the actual next byte x[:, t]; dead pointers get distance 1e4 (weight ~0). A new search
+    is made when fewer than v pointers are alive. Returns the neighbours used and the fraction of positions searched."""
+    N, T, k = I.shape
+    Io = np.empty((N, T, k), np.int64); Do = np.empty((N, T, k), np.float32)
+    cur_I = I[:, 0].astype(np.int64).copy(); cur_D = D[:, 0].astype(np.float32).copy()
+    alive = np.ones((N, k), bool); n_search = N
+    Io[:, 0], Do[:, 0] = cur_I, cur_D
+    for t in range(1, T):
+        alive &= mem[np.minimum(cur_I + 1, len(mem) - 1)] == x[:, t][:, None]
+        cur_I = cur_I + 1
+        need = alive.sum(1) < v
+        cur_I[need] = I[need, t]; cur_D[need] = D[need, t]; alive[need] = True; n_search += int(need.sum())
+        Io[:, t] = cur_I; Do[:, t] = np.where(alive, cur_D, 1e4)
+    return Io, Do.astype(np.float16), n_search / (N * T)
+
+
 def evalcost():
     """search cost vs quality at test time, no retraining: nprobe (IVF lists scanned per search) x stride (search
     every s bytes, follow pointers in between). faiss time is measured on 1 thread."""
@@ -503,9 +540,14 @@ def evalcost():
         for tag in ("ev", "fit"):
             D, I = idx.search(Z[tag], meta["k"]); D[I < 0] = 1e4; I[I < 0] = 0
             NB[tag] = (I.reshape(-1, ctx, meta["k"]).astype(np.int64), D.reshape(-1, ctx, meta["k"]).astype(np.float16))
-        for s in (int(v) for v in a.strides.split(",")):
-            row = {"faiss_ms_per_search_1thread": ms, "faiss_ms_per_byte_1thread": ms / s}
-            (Ie, De), (If, Df) = sparse(*NB["ev"], s), sparse(*NB["fit"], s)
+        for pol in a.policies.split(","):
+            kind, v = pol.split(":"); v = int(v)
+            if kind == "stride":
+                (Ie, De), (If, Df) = sparse(*NB["ev"], v), sparse(*NB["fit"], v); frac = 1 / v
+            else:
+                Ie, De, frac = follow(*NB["ev"], XY["ev"][0].numpy(), tr, v)
+                If, Df, _ = follow(*NB["fit"], XY["fit"][0].numpy(), tr, v)
+            row = {"faiss_ms_per_search_1thread": ms, "searched_frac": frac, "faiss_ms_per_byte_1thread": ms * frac}
             for name, (model, enc, g) in models.items():
                 Rdef = None if g.kind == "dense" else g.R
                 (x, y), (xf, yf) = XY["ev"], XY["fit"]
@@ -518,8 +560,8 @@ def evalcost():
                 pp = bpc(lp, y)
                 row[name] = {"bpc": pp.mean().item(), "bpc_novel": pp[~seen].mean().item(),
                              "knn_lm": knn_eval(lpf, yf, If, Df, lp, y, Ie, De, tr, meta["median_d0"], seen)}
-            out["grid"][f"nprobe{npb}_stride{s}"] = row
-            print(f"nprobe {npb:>3} stride {s:>2} ({ms / s:.3f} ms/byte): " + " | ".join(
+            out["grid"][f"nprobe{npb}_{pol}"] = row
+            print(f"nprobe {npb:>3} {pol:<9} searched {frac:.3f} ({ms * frac:.3f} ms/byte): " + " | ".join(
                 f"{n} {r['bpc']:.4f} knn {r['knn_lm']['bpc']:.4f}" for n, r in row.items() if isinstance(r, dict)), flush=True)
             json.dump(out, open(a.out, "w"), indent=1)
 
