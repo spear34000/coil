@@ -1,0 +1,14 @@
+h2_fw2_s0 step 0 loss 7.3309 gn 4.12 t 3s
+h2_fw2_s0 step 250 loss 2.5852 gn 0.87 t 830s
+h2_fw2_s0 step 500 loss 2.2238 gn 0.59 t 1465s
+h2_fw2_s0 step 750 loss 2.1770 gn 0.52 t 2172s
+h2_fw2_s0 step 1000 loss 1.9525 gn 0.46 t 2859s
+h2_fw2_s0 step 1250 loss 1.9509 gn 0.46 t 3526s
+h2_fw2_s0 step 1500 loss 1.9364 gn 0.45 t 4025s
+h2_fw2_s0 step 1750 loss 1.8965 gn 0.42 t 4514s
+h2_fw2_s0 step 2000 loss 1.8552 gn 0.46 t 5104s
+h2_fw2_s0 step 2250 loss 1.7974 gn 0.42 t 5691s
+h2_fw2_s0 step 2500 loss 1.8236 gn 0.43 t 6205s
+h2_fw2_s0 step 2750 loss 1.8262 gn 0.47 t 6785s
+h2_fw2_s0 step 2999 loss 1.8344 gn 0.45 t 7354s
+RESULT h2_fw2_s0 params 672752 bpc 1.9638 time 7354

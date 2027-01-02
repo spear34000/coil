@@ -59,7 +59,12 @@ def _no_muon(p):
 
 
 class Attention(nn.Module):
-    def __init__(self, d, nh, lora_loops=0, lora_rank=0):
+    """fw_heads > 0: the last fw_heads heads are decayed fast-weight (retention, RetNet-style) heads instead of
+    softmax heads: y = RMSNorm(((Q K^T / sqrt(hd)) * D) V), D[t,s] = gamma_h^(t-s) for s <= t, fixed
+    gamma_h = 1 - 2^(-5-h). Recurrent form S_t = gamma S_{t-1} + k_t v_t^T, y_t = q_t S_t: O(hd^2) state per
+    head at decode instead of a KV cache that grows with the context."""
+
+    def __init__(self, d, nh, lora_loops=0, lora_rank=0, fw_heads=0):
         super().__init__()
         self.nh, self.hd = nh, d // nh
         self.qkv = nn.Linear(d, 3 * d, bias=False)
@@ -68,6 +73,22 @@ class Attention(nn.Module):
         if self.lora:
             self.lqkv = LoopLoRA(lora_loops, d, 3 * d, lora_rank)
             self.lo = LoopLoRA(lora_loops, d, d, lora_rank)
+        self.fw = int(fw_heads)
+        if self.fw:
+            assert 0 < self.fw <= nh
+            lg = torch.log1p(-torch.pow(2.0, -5.0 - torch.arange(self.fw, dtype=torch.float32)))
+            self.register_buffer("fw_loggamma", lg, persistent=False)
+            self.fw_norm = nn.Parameter(torch.ones(self.fw * self.hd))  # per-head RMSNorm gain (1-D -> AdamW)
+
+    def retention(self, q, k, v):
+        T = q.shape[2]
+        t = torch.arange(T, device=q.device)
+        diff = (t[:, None] - t[None, :]).to(q.dtype)
+        D = torch.where(diff >= 0, torch.exp(self.fw_loggamma[:, None, None] * diff.clamp(min=0)),
+                        torch.zeros((), dtype=q.dtype, device=q.device))  # (fw, T, T)
+        y = ((q @ k.transpose(-1, -2)) * (self.hd ** -0.5) * D) @ v  # (B, fw, T, hd)
+        y = y * torch.rsqrt(y.pow(2).mean(-1, keepdim=True) + 1e-6)
+        return y * self.fw_norm.view(1, self.fw, 1, self.hd)
 
     def forward(self, x, kv=None, loop=0):
         B, T, D = x.shape
@@ -81,7 +102,15 @@ class Attention(nn.Module):
             v = v.view(B, T, self.nh, self.hd).transpose(1, 2)
         else:
             k, v = kv
-        y = F.scaled_dot_product_attention(q, k, v, is_causal=True).transpose(1, 2).reshape(B, T, D)
+        if self.fw:
+            ns = self.nh - self.fw
+            yr = self.retention(q[:, ns:], k[:, ns:], v[:, ns:])
+            if ns:
+                ys = F.scaled_dot_product_attention(q[:, :ns], k[:, :ns], v[:, :ns], is_causal=True)
+                yr = torch.cat([ys, yr], 1)
+            y = yr.transpose(1, 2).reshape(B, T, D)
+        else:
+            y = F.scaled_dot_product_attention(q, k, v, is_causal=True).transpose(1, 2).reshape(B, T, D)
         out = self.o(y)
         if self.lora:
             out = out + self.lo(y, loop)
@@ -91,13 +120,14 @@ class Attention(nn.Module):
 class Block(nn.Module):
     """Pre-norm block. Optional per-loop modulation (gains + shared-basis low-rank delta on MLP up)."""
 
-    def __init__(self, d, nh, ffn_mult=4, n_loops_mod=0, rank=8, act="gelu", topk=0.0, lora_loops=0, lora_rank=0):
+    def __init__(self, d, nh, ffn_mult=4, n_loops_mod=0, rank=8, act="gelu", topk=0.0, lora_loops=0, lora_rank=0,
+                 fw_heads=0):
         super().__init__()
         # brain-inspired sparse firing: act="relu2" gives naturally sparse units; topk>0 keeps only the
         # strongest fraction of MLP units per token (k-winners-take-all, i.e. lateral inhibition)
         self.act, self.topk, self.last_active = act, topk, None
         self.n1, self.n2 = RMSNorm(d), RMSNorm(d)
-        self.attn = Attention(d, nh, lora_loops, lora_rank)
+        self.attn = Attention(d, nh, lora_loops, lora_rank, fw_heads)
         self.up = nn.Linear(d, ffn_mult * d, bias=False)
         self.down = nn.Linear(ffn_mult * d, d, bias=False)
         self.lora = lora_loops > 0
@@ -150,7 +180,7 @@ class LM(nn.Module):
                  kv_share=False, damp=True, modulate=True, inject=True, cr=0.0, cr_rho=0.5, inject_init=0.0,
                  inject_decay=0.65, mlp_act="gelu", mlp_topk=0.0,
                  lora_rank=4, huginn_bptt=8, mor_caps=None, mor_aux=0.1, ouro_beta=0.1, ouro_q=0.5,
-                 deep_sup=0.0, coil_lora=False, deep_sup_frac=1.0, neuromod=0):
+                 deep_sup=0.0, coil_lora=False, deep_sup_frac=1.0, neuromod=0, fw_heads=0):
         """inject: 0 none | 1 plain h+x | 2 learned per-loop/channel gate (init inject_init)
                    3 fixed schedule h + inject_init*inject_decay**k * x (not learned)
                    4 normalized h + g_k * RMSNorm(x), g_k learned per loop/channel (init inject_init)
@@ -161,7 +191,9 @@ class LM(nn.Module):
         neuromod: (coil, damp) B6 neuromodulation: per-token, per-loop scalar gain on the damped core update,
                   gamma_k(h) = 1 + tanh(w_k . RMSNorm(h) + b_k) from the position's own state (causal),
                   w_k, b_k zero-init -> gamma = 1 (identical to the plain model at init).
-                  2: ablation without context, gamma_k = 1 + tanh(b_k)."""
+                  2: ablation without context, gamma_k = 1 + tanh(b_k).
+        fw_heads: (looped kinds) number of shared-core attention heads replaced by decayed fast-weight
+                  (retention) heads; prelude/coda keep softmax attention. 0 = unchanged."""
         super().__init__()
         assert kind == "dense" or kind in self.LOOPED, kind
         self.kind, self.R, self.Rmin, self.Rmax = kind, R, Rmin, Rmax
@@ -182,7 +214,8 @@ class LM(nn.Module):
             use_lora = kind == "rrt" or (kind == "coil" and coil_lora)
             lora = dict(lora_loops=Rmax, lora_rank=lora_rank) if use_lora else {}
             self.pre = nn.ModuleList([blk() for _ in range(n_pre)])
-            self.core = nn.ModuleList([blk(n_loops_mod=nm, rank=rank, **lora) for _ in range(n_core)])
+            fw = dict(fw_heads=fw_heads) if fw_heads else {}
+            self.core = nn.ModuleList([blk(n_loops_mod=nm, rank=rank, **lora, **fw) for _ in range(n_core)])
             self.post = nn.ModuleList([blk() for _ in range(n_post)])
             if kind == "coil" and inject in (2, 4):
                 # learned per-loop, per-channel injection gate; inject_init=0 starts as no injection, 1 as full injection
