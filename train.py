@@ -50,6 +50,8 @@ p.add_argument("--lat", type=int, default=1, help="measure b1 latency at the end
 p.add_argument("--phase2_frac", type=float, default=0.0,
                help="two-phase: first (1-f) of steps at fixed depth R with injection and contraction reg off, "
                     "last f with injection gate reset to inject_init, elastic and cr as configured")
+p.add_argument("--neuromod", type=int, default=0,
+               help="coil: B6 per-token, per-loop gain on the damped core update (0 off = unchanged code path)")
 a = p.parse_args()
 
 torch.set_num_threads(a.threads)
@@ -78,7 +80,8 @@ model = LM(len(chars), d=a.d, ctx=a.ctx, kind=a.kind, n_layers=a.n_layers, R=a.R
            modulate=bool(a.modulate), inject=a.inject, cr=a.cr, cr_rho=a.cr_rho, inject_init=a.inject_init,
            inject_decay=a.inject_decay, mlp_act=a.mlp_act, mlp_topk=a.mlp_topk, lora_rank=a.lora_rank,
            huginn_bptt=a.huginn_bptt, mor_caps=[float(c) for c in a.mor_caps.split(",")] if a.mor_caps else None,
-           mor_aux=a.mor_aux, ouro_beta=a.ouro_beta, deep_sup=a.deep_sup, coil_lora=bool(a.coil_lora))
+           mor_aux=a.mor_aux, ouro_beta=a.ouro_beta, deep_sup=a.deep_sup, coil_lora=bool(a.coil_lora),
+           neuromod=a.neuromod)
 if a.opt == "muon":
     from coil.muon import Muon, split_params
     mp, ap = split_params(model, legacy=bool(a.muon_legacy))
@@ -175,6 +178,10 @@ else:
         res["inject_gate_mean_per_loop"] = model.ib.mean(-1).tolist()
     if hasattr(model, "isched"):
         res["inject_sched_per_loop"] = model.isched.tolist()
+    if a.neuromod:  # gain per loop on one val batch at Rmax: [mean, std over tokens, min, max]
+        model.nm_log = []
+        with torch.no_grad(): model(EV[0][0], R=a.Rmax)
+        res["neuromod_gain_per_loop"], model.nm_log = model.nm_log, None
 
 # CPU latency: full-seq forward, batch 1 (prefill-like), 1 thread
 torch.set_num_threads(1)

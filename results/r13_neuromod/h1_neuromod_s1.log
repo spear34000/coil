@@ -1,0 +1,14 @@
+h1_neuromod_s1 step 0 loss 7.3175 gn 5.66 t 2s
+h1_neuromod_s1 step 250 loss 2.4891 gn 0.81 t 758s
+h1_neuromod_s1 step 500 loss 2.3069 gn 0.60 t 1415s
+h1_neuromod_s1 step 750 loss 2.0552 gn 0.52 t 2104s
+h1_neuromod_s1 step 1000 loss 2.0067 gn 0.51 t 2779s
+h1_neuromod_s1 step 1250 loss 1.9212 gn 0.51 t 3456s
+h1_neuromod_s1 step 1500 loss 1.9079 gn 0.46 t 3992s
+h1_neuromod_s1 step 1750 loss 1.9206 gn 0.45 t 4461s
+h1_neuromod_s1 step 2000 loss 1.8016 gn 0.45 t 4991s
+h1_neuromod_s1 step 2250 loss 1.8049 gn 0.44 t 5580s
+h1_neuromod_s1 step 2500 loss 1.7193 gn 0.44 t 6080s
+h1_neuromod_s1 step 2750 loss 1.7701 gn 0.47 t 6589s
+h1_neuromod_s1 step 2999 loss 1.7154 gn 0.45 t 7135s
+RESULT h1_neuromod_s1 params 673462 bpc 1.9473 time 7135
